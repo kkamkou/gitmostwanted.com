@@ -78,3 +78,7 @@ class ModelsRepoTestCase(TestCase):
             set(col.name for col in idx.columns) for idx in RepoTopics.__table__.indexes
         ]
         self.assertIn({'title'}, index_columns)
+
+    def test_repo_indexes(self):
+        index_columns = [set(col.name for col in idx.columns) for idx in Repo.__table__.indexes]
+        self.assertIn({'full_name'}, index_columns)

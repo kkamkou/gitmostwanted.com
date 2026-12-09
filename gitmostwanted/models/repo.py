@@ -33,7 +33,7 @@ class Repo(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, index=True)
     description = db.Column(db.String(250))
     forks_count = db.Column(INTEGER(unsigned=True), nullable=False, server_default='0', index=True)
-    full_name = db.Column(db.String(120), nullable=False)
+    full_name = db.Column(db.String(120), nullable=False, index=True)
     homepage = db.Column(db.String(150))
     html_url = db.Column(db.String(150), nullable=False)
     language = db.Column(db.String(25))
