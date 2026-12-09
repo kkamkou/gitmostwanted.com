@@ -98,12 +98,38 @@
 {% if mean_rows %}
   <script type="text/javascript">
     (function () {
+      var ns = 'http://www.w3.org/2000/svg';
+
+      // Google Charts re-renders its svg by removing children by count, so the overlays live in
+      // a separate svg layered exactly over the chart instead of inside the chart's own svg
+      function eraLayer(holder, chartSvg) {
+        var layer = holder.querySelector('svg.gmw-era-layer');
+        if (!layer) {
+          layer = document.createElementNS(ns, 'svg');
+          layer.setAttribute('class', 'gmw-era-layer');
+          layer.style.position = 'absolute';
+          layer.style.pointerEvents = 'none';
+          if (getComputedStyle(holder).position === 'static') {
+            holder.style.position = 'relative';
+          }
+          holder.appendChild(layer);
+        }
+        var h = holder.getBoundingClientRect();
+        var c = chartSvg.getBoundingClientRect();
+        layer.style.left = (c.left - h.left - holder.clientLeft) + 'px';
+        layer.style.top = (c.top - h.top - holder.clientTop) + 'px';
+        layer.setAttribute('width', c.width);
+        layer.setAttribute('height', c.height);
+        return layer;
+      }
+
       function drawEraOverlays(chart, holder, isDark, maxHorizon) {
-        var svg = holder.querySelector('svg');
-        if (!svg || !chart) {
+        var chartSvg = holder.querySelector('svg:not(.gmw-era-layer)');
+        if (!chartSvg || !chart) {
           return;
         }
-        svg.querySelectorAll('.gmw-era-overlay').forEach(function (el) {
+        var layer = eraLayer(holder, chartSvg);
+        layer.querySelectorAll('.gmw-era-overlay').forEach(function (el) {
           el.remove();
         });
 
@@ -135,10 +161,8 @@
           }
         ];
 
-        var ns = 'http://www.w3.org/2000/svg';
         var group = document.createElementNS(ns, 'g');
         group.setAttribute('class', 'gmw-era-overlay');
-        group.setAttribute('style', 'pointer-events: none;');
 
         var leftBound = bbox.left;
         var rightBound = bbox.left + bbox.width;
@@ -214,7 +238,7 @@
           }
         });
 
-        svg.appendChild(group);
+        layer.appendChild(group);
       }
 
       function renderRepoChart() {
@@ -235,9 +259,11 @@
         var accentColor = isDark ? '#38bdf8' : '#0284c7';
         var trendColor = isDark ? '#475569' : '#cbd5e1';
         var maxHorizon = new Date(Date.now() + 1209600000);
+        // must be opaque: after a zoom Google leaves its selection box behind, under the background
+        var bgColor = getComputedStyle(document.documentElement).getPropertyValue('--bg-subtle').trim();
 
         var options = {
-          backgroundColor: 'transparent',
+          backgroundColor: bgColor || 'transparent',
           explorer: {
             actions: ['dragToZoom', 'rightClickToReset'],
             axis: 'horizontal',
@@ -286,18 +312,38 @@
 
         chart.draw(data, options);
 
-        if (!holder.__gmwZoomBound) {
-          holder.__gmwZoomBound = true;
-          ['mouseup', 'contextmenu', 'touchend'].forEach(function (evtName) {
-            holder.addEventListener(evtName, function () {
-              requestAnimationFrame(function () {
-                if (holder.__gmwChartInstance) {
-                  var darkNow = document.documentElement.getAttribute('data-theme') !== 'light';
-                  drawEraOverlays(holder.__gmwChartInstance, holder, darkNow, maxHorizon);
-                }
-              });
+        // explorer zoom/reset re-renders the chart without a 'ready' event,
+        // so the overlays follow the chart's own DOM updates instead
+        if (!holder.__gmwObserver) {
+          var scheduled = false;
+          var observe = function () {
+            holder.__gmwObserver.observe(holder, {childList: true, subtree: true});
+          };
+          holder.__gmwObserver = new MutationObserver(function () {
+            if (scheduled) {
+              return;
+            }
+            scheduled = true;
+            requestAnimationFrame(function () {
+              scheduled = false;
+              var instance = holder.__gmwChartInstance;
+              var cli = instance && instance.getChartLayoutInterface();
+              if (!cli) {
+                return;
+              }
+              // tooltips also mutate the DOM: redraw only when the x-axis has moved
+              var key = Math.round(cli.getXLocation(new Date('2020-01-01T00:00:00Z')));
+              if (key === holder.__gmwOverlayKey && holder.querySelector('.gmw-era-overlay')) {
+                return;
+              }
+              holder.__gmwOverlayKey = key;
+              var darkNow = document.documentElement.getAttribute('data-theme') !== 'light';
+              holder.__gmwObserver.disconnect();  // our own changes must not trigger it again
+              drawEraOverlays(instance, holder, darkNow, maxHorizon);
+              observe();
             });
           });
+          observe();
         }
         holder.__gmwChartInstance = chart;
       }
