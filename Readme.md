@@ -8,13 +8,17 @@ Advanced explore of github.com. Our goal is to highlight the most interesting re
 
 ## Terminology & Categories
 
-| Category / Badge             | Meaning                                                                                                      |
-|:-----------------------------|:-------------------------------------------------------------------------------------------------------------|
-| **Wanted**                   | Repositories liked or added to a watchlist by registered community users.                                    |
-| **Rising** (`P` / Promising) | Repositories showing strong positive star growth trajectory and momentum based on BigQuery daily statistics. |
-| **Solid**                    | High-worth repositories that have achieved sustained credibility (`worth >= 6`).                             |
-| **Hopeless** (`H`)           | Repositories with declining or stagnant star growth momentum.                                                |
-| **Mature** (`m`)             | Repositories created more than 3 months ago.                                                                 |
+| Category / Badge             | Meaning                                                                                                                       |
+|:-----------------------------|:------------------------------------------------------------------------------------------------------------------------------|
+| **Wanted**                   | The default order of Top: by worth, then by activity relative to popularity (forks, watchers and recent activity per star).   |
+| **Rising** (`P` / Promising) | Repositories showing strong positive star growth trajectory and momentum based on BigQuery daily statistics.                  |
+| **Solid**                    | High-worth repositories that have achieved sustained credibility (`worth >= 6`).                                              |
+| **Hopeless** (`H`)           | Repositories with declining or stagnant star growth momentum.                                                                 |
+| **Mature** (`3m+`)           | Repositories with at least 3 monthly activity measurements. Only mature repositories are listed in Top.                       |
+| **List**                     | "Awesome" lists: curated collections of links rather than projects. Hidden in Top unless "Show awesome lists" is selected.    |
+
+**Worth** starts at 3 and is updated monthly: +1 while the activity holds at least 90% of its previous 3-month average,
+−1 to −4 in proportion to a decline, −3 when there is no activity. It is capped at 10.
 
 If you would like to help the project, please consider these topics:
 - GMW uses [Google BigQuery](https://cloud.google.com/bigquery/pricing) and the service is **pretty** expensive.

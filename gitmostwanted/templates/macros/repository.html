@@ -20,7 +20,7 @@
             {% endif %}
 
             {% if repo.mature %}
-              <span class="status-pill pill-mature" title="Mature repository (Older than 3 months)">3m+</span>
+              <span class="status-pill pill-mature" title="Mature repository (tracked for 3+ months)">3m+</span>
             {% endif %}
 
             {% if repo.status == 'promising' %}
@@ -167,7 +167,7 @@
           <div class="filter-group">
             <span class="filter-label">Age</span>
             <div class="filter-chips">
-              <label class="chip-toggle" title="Show only mature enough (older than 3 months) repositories">
+              <label class="chip-toggle" title="Show only mature repositories (tracked for 3+ months)">
                 <input id="maturityFlag" type="checkbox" name="mature" value="1"
                        {{ 'checked' if request.args.get('mature') }}>
                 <span class="chip-body">
