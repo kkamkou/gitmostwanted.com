@@ -1,12 +1,13 @@
 import json
+import re
 from datetime import datetime
-from unittest import TestCase, skipIf
+from unittest import TestCase, mock, skipIf
 
 import flask
 import responses
 
 from gitmostwanted.app import db
-from gitmostwanted.blueprints.user_oauth import login, url_next
+from gitmostwanted.blueprints.user_oauth import login, oauth, url_next, user_get_or_create
 from gitmostwanted.models.repo import Repo, RepoMean, RepoTopics
 from gitmostwanted.models.user import User
 from gitmostwanted.web import app
@@ -111,6 +112,158 @@ class WebTestCase(TestCase):
             self.assertTrue(url_next().endswith('url_next'))
         with app.test_request_context():
             self.assertIsNone(url_next())
+        with app.test_request_context('/?next=https://evil.example.com/'):
+            self.assertIsNone(url_next())
+        with app.test_request_context(environ_overrides={'HTTP_REFERER': '//evil.example.com'}):
+            self.assertIsNone(url_next())
+
+    def test_user_get_or_create_updates_username(self):
+        user = user_get_or_create(4242, None, 'old-name')
+        self.assertEqual(user_get_or_create(4242, None, 'new-name').id, user.id)
+        self.assertEqual(db.session.get(User, user.id).username, 'new-name')
+        db.session.delete(user)
+        db.session.commit()
+
+    def _login(self, client, github_id):
+        user = User(github_id=github_id, username='u{}'.format(github_id))
+        db.session.add(user)
+        db.session.commit()
+        with client.session_transaction() as sess:
+            sess['user_id'] = user.id
+        return user
+
+    def test_profile_remove_requires_post(self):
+        with self.app as client:
+            user = self._login(client, 2001)
+            self.assertEqual(client.get('/profile/remove?im_sure=True').status_code, 405)
+            self.assertIsNotNone(db.session.get(User, user.id))
+            self.assertEqual(client.post('/profile/remove').status_code, 302)
+            db.session.expire_all()
+            self.assertIsNone(db.session.get(User, user.id))
+
+    def test_attitude_change_requires_post(self):
+        repo = Repo(
+            id=201, full_name='org/att', name='att', html_url='https://example.com',
+            created_at=datetime.now()
+        )
+        db.session.add(repo)
+        db.session.commit()
+        with self.app as client:
+            user = self._login(client, 2002)
+            self.assertEqual(client.get('/attitude/201/like').status_code, 405)
+            res = client.post('/attitude/201/like')
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.get_json(), {'attitude': 'like'})
+        db.session.delete(user)
+        db.session.delete(repo)
+        db.session.commit()
+
+    def test_github_sync_requests_permissions(self):
+        self.assertEqual(self.app.get('/profile/github/sync').status_code, 403)
+        with self.app as client:
+            user = self._login(client, 2003)
+            res = client.get('/profile/github/sync')
+            self.assertEqual(res.status_code, 302)
+            self.assertEqual(res.headers['Location'], '/oauth/login?scope=public_repo')
+            self.assertTrue(flask.session['sync_requested'])
+        db.session.delete(user)
+        db.session.commit()
+
+    def _authorized(self, client, scope, sync=False):
+        token = {'access_token': 'tok', 'scope': scope}
+        profile = mock.Mock(ok=True)
+        profile.json.return_value = {'id': 3001, 'email': None, 'login': 'octo'}
+        with client.session_transaction() as sess:
+            sess['sync_requested'] = sync
+        with mock.patch.object(oauth.github, 'authorize_access_token', return_value=token), \
+                mock.patch.object(oauth.github, 'get', return_value=profile) as fake_get, \
+                mock.patch('gitmostwanted.blueprints.user_oauth.repo_starred_star') as fake_task:
+            res = client.get('/oauth/authorized')
+        fake_get.assert_called_once_with('user', token=token)
+        return res, fake_task
+
+    def _cleanup_octo(self):
+        User.query.filter_by(github_id=3001).delete()
+        db.session.commit()
+
+    def test_authorized_keeps_no_token(self):
+        with self.app as client:
+            res, fake_task = self._authorized(client, 'user:email')
+            self.assertEqual(res.status_code, 302)
+            self.assertNotIn('oauth_access_token', flask.session)
+            self.assertNotIn('sync_requested', flask.session)
+            self.assertEqual(
+                flask.session['user_id'], User.query.filter_by(github_id=3001).one().id
+            )
+            fake_task.delay.assert_not_called()
+        self._cleanup_octo()
+
+    def test_authorized_queues_requested_sync(self):
+        with self.app as client:
+            res, fake_task = self._authorized(client, 'public_repo,user:email', sync=True)
+            user = User.query.filter_by(github_id=3001).one()
+            fake_task.delay.assert_called_once_with(user.id, 'tok')
+            self.assertEqual(res.headers['Location'], '/octo')
+            self.assertNotIn('sync_requested', flask.session)
+            self.assertIn(
+                'Synchronisation is successfully queued',
+                client.get('/octo').data.decode('utf-8')
+            )
+        self._cleanup_octo()
+
+    def test_authorized_sync_without_permissions(self):
+        with self.app as client:
+            res, fake_task = self._authorized(client, 'user:email', sync=True)
+            fake_task.delay.assert_not_called()
+            self.assertIn(
+                'This action requires additional permissions',
+                client.get('/octo').data.decode('utf-8')
+            )
+        self._cleanup_octo()
+
+    def test_legacy_token_is_removed_from_session(self):
+        with self.app as client:
+            with client.session_transaction() as sess:
+                sess['oauth_access_token'] = ('tok', ['public_repo'])
+            client.get('/static/sponsorship/')
+            self.assertNotIn('oauth_access_token', flask.session)
+
+    def test_csrf_protection(self):
+        # conftest keeps one app context for the whole run, so `g` (and the token cached
+        # there by Flask-WTF) is shared between tests; production gets a fresh `g` per request
+        flask.g.pop('csrf_token', None)
+        app.config['WTF_CSRF_ENABLED'] = True
+        try:
+            with self.app as client:
+                user = self._login(client, 2004)
+                res = client.post('/repository', data={'full_name': 'a/b'})
+                self.assertEqual(res.status_code, 400)
+                self.assertEqual(client.post('/attitude/1/like').status_code, 400)
+                self.assertEqual(client.post('/profile/remove').status_code, 400)
+
+                page = client.get('/u2004').data.decode('utf-8')
+                token = re.search(r'<meta name="csrf-token" content="([^"]+)"', page).group(1)
+                self.assertIn('name="csrf_token" value="{}"'.format(token), page)
+                res = client.post('/attitude/1/like', headers={'X-CSRFToken': token})
+                self.assertEqual(res.status_code, 404)  # passed CSRF, repo does not exist
+        finally:
+            app.config['WTF_CSRF_ENABLED'] = False
+        db.session.delete(user)
+        db.session.commit()
+
+    @responses.activate
+    def test_repository_add_github_unavailable(self):
+        responses.add(responses.GET, 'https://api.github.com/repos/org/down', status=502, body='')
+        with self.app as client:
+            user = self._login(client, 2005)
+            self.assertIn(
+                'GitHub is not available at the moment',
+                client.post(
+                    '/repository', data={'full_name': 'org/down'}, follow_redirects=True
+                ).data.decode('utf-8')
+            )
+        db.session.delete(user)
+        db.session.commit()
 
     def test_logout(self):
         with self.app as a:

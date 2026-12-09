@@ -23,7 +23,11 @@ EOF
 case "$1" in
     web)
         alembic upgrade head
-        python -m gitmostwanted.web
+        if [ "${GMW_APP_ENV}" = "production" ]; then
+            exec gunicorn --workers 4 --bind 0.0.0.0:5000 --access-logfile - gitmostwanted.web:app
+        else
+            python -m gitmostwanted.web
+        fi
         ;;
 
     celery)

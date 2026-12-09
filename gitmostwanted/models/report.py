@@ -9,7 +9,9 @@ class ReportBase(db.Model):
 
     @declared_attr
     def id(self):
-        return db.Column(db.BigInteger, db.ForeignKey('repos.id'), primary_key=True)
+        return db.Column(
+            db.BigInteger, db.ForeignKey('repos.id', ondelete='CASCADE'), primary_key=True
+        )
 
     @declared_attr
     def repo(self):

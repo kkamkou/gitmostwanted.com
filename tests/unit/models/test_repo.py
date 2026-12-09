@@ -42,6 +42,12 @@ class ModelsRepoTestCase(TestCase):
         entry.homepage = 'example.com'
         self.assertEqual(entry.homepage, 'http://example.com')
 
+        entry.homepage = 'javascript://%0aalert(1)'
+        self.assertIsNone(entry.homepage)
+
+        entry.homepage = 'a' * 200
+        self.assertEqual(len(entry.homepage), 150)
+
         entry.description = ''
         self.assertEqual(entry.description, None)
 

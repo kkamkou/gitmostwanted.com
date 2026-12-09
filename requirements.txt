@@ -6,6 +6,7 @@ flask-sqlalchemy
 flask-wtf
 google-api-python-client
 google-auth
+gunicorn
 pymysql
 pyopenssl
 requests

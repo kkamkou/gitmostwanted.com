@@ -1,58 +1,11 @@
 from datetime import datetime
-from time import sleep
 
 from gitmostwanted.app import app, db
-from gitmostwanted.lib.bigquery.job import Job
+from gitmostwanted.lib.bigquery import queries
+from gitmostwanted.lib.bigquery.job import Job, results_of
 from gitmostwanted.models.repo import Repo, RepoMean, RepoStars
 from gitmostwanted.services import bigquery
 from gitmostwanted.tasks.repo_status import last_known_mean, repo_mean
-
-
-def results_of(j: Job):
-    while not j.complete:
-        app.logger.debug('The job is not complete, waiting...')
-        sleep(10)
-    return j.results
-
-
-def query_stars_by_repo(repo_id: int, date_from: datetime, date_to: datetime):
-    query = """
-        #standardSQL
-        SELECT
-            CAST(
-                ROUND(
-                    SQRT(
-                        (
-                            COUNTIF(type = 'ForkEvent') * 3 +
-                            COUNTIF(type IN ('IssuesEvent', 'DiscussionEvent')) * 2 +
-                            COUNTIF(type IN ('WatchEvent', 'IssueCommentEvent')) + 1
-                        ) * (
-                            COUNTIF(type IN ('ReleaseEvent', 'PublicEvent')) * 5 +
-                            COUNTIF(type IN (
-                                'PullRequestEvent', 'PullRequestReviewEvent', 'MemberEvent'
-                            )) * 3 +
-                            COUNTIF(type = 'GollumEvent') * 2 +
-                            COUNTIF(type IN (
-                                'PushEvent', 'CreateEvent', 'DeleteEvent',
-                                'PullRequestReviewCommentEvent', 'CommitCommentEvent'
-                            )) + 1
-                        )
-                    ) - 1
-                ) AS INT64
-            ) AS stars,
-            EXTRACT(YEAR FROM created_at) AS y,
-            EXTRACT(DAYOFYEAR FROM created_at) AS doy,
-            EXTRACT(MONTH FROM created_at) AS mon
-        FROM
-            `githubarchive.month.*`
-        WHERE
-            (_TABLE_SUFFIX BETWEEN '{date_from}' AND '{date_to}')
-            AND repo.id = {id}
-        GROUP BY y, mon, doy
-    """
-    return query.format(
-        id=repo_id, date_from=date_from.strftime('%Y%m'), date_to=date_to.strftime('%Y%m')
-    )
 
 
 now = datetime.now()
@@ -71,7 +24,7 @@ for result in results:
         date_from = datetime(year=now.year, month=1, day=1)
         date_to = datetime(year=now.year, month=now.month - 1, day=1)
 
-    query = query_stars_by_repo(
+    query = queries.stars_by_repo_monthly(
         repo_id=result.id, date_from=date_from, date_to=date_to
     )
 
@@ -91,7 +44,7 @@ for result in results:
     db.session.commit()
 
     for key in lst.keys():
-        avg = repo_mean(lst[key], 28, 4, last_known_mean(result.id))
+        avg = repo_mean(lst[key], 28, 7, last_known_mean(result.id))
         db.session.add(
             RepoMean(repo_id=result.id, created_at=datetime.strptime(key, '%Y %m'), value=avg)
         )

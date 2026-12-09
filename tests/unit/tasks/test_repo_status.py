@@ -101,7 +101,23 @@ class TasksRepoStatusTestCase(TestCase):
             db.session.add(RepoStars(repo_id=2, year=2021, day=d, stars=10))
         db.session.commit()
 
-        status_detect(28, 4)
+        status_detect(28, 7)
 
         repo = db.session.get(Repo, 2)
         self.assertEqual(repo.status, 'promising')
+
+    def test_status_detect_uses_latest_days(self):
+        db.session.add(
+            Repo(
+                created_at=datetime.now(), description='test3', full_name='test/test3',
+                html_url='http://py.test/3', id=3, name='test3', status='unknown'
+            )
+        )
+        # 28 old days without activity followed by 28 recent active days
+        for d in range(1, 57):
+            db.session.add(RepoStars(repo_id=3, year=2021, day=d, stars=0 if d <= 28 else 10))
+        db.session.commit()
+
+        status_detect(28, 7)
+
+        self.assertEqual(db.session.get(Repo, 3).status, 'promising')

@@ -1,4 +1,4 @@
-FROM python:latest
+FROM python:3.12
 
 RUN groupadd -r gitmostwanted \
   && useradd -r -g gitmostwanted gitmostwanted \

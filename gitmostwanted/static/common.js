@@ -146,7 +146,12 @@
         if (!link.classList.contains('secondary')) {
           return;
         }
-        fetch(link.getAttribute('href'), { credentials: 'same-origin' })
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        fetch(link.getAttribute('href'), {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': csrfMeta ? csrfMeta.getAttribute('content') : '' }
+        })
           .then(function (res) {
             if (!res.ok) {
               return;

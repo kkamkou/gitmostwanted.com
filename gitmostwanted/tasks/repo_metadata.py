@@ -35,6 +35,9 @@ def metadata_refresh(num_days):
     for repo in repos:
         details, code = api.repo_info_by_id(repo.id)
         if not details:
+            if code in (401, 429):
+                log.warning('GitHub API is not accessible (code={0}), stopping'.format(code))
+                break
             if 400 <= code < 500:
                 repo.worth -= 1
                 db.session.commit()
@@ -54,19 +57,18 @@ def metadata_refresh(num_days):
                 setattr(repo, key, details[key])
 
         if 'license' in details and details['license'] is not None:
-            license_tmp = details['license'].get('key', 'unlicense')
+            license_tmp = details['license'].get('key', 'unlicense')[:20]
             if license_tmp != repo.license:
                 setattr(repo, 'license', license_tmp)
 
-        if 'topics' in details and len(details['topics']) > 0:
-            topics = set(map(lambda x: x[:30], details['topics']))
-            diff = topics.difference(set(t.title for t in repo.topics))
-            if len(diff) > 0:
+        if 'topics' in details:
+            topics = {t[:30] for t in (details['topics'] or []) if t}
+            if topics != set(t.title for t in repo.topics):
                 log.info(
                     'Repository {0}({1}) has a new list of topics: {2}'
-                    .format(repo.id, repo.full_name, diff)
+                    .format(repo.id, repo.full_name, topics)
                 )
-                repo.topics = list(map(lambda x: RepoTopics(title=x), topics))
+                repo.topics = [RepoTopics(title=t) for t in sorted(topics)]
 
         db.session.commit()
 

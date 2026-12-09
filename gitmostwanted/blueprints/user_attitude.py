@@ -17,7 +17,7 @@ def verify_user():
         return abort(403)
 
 
-@user_attitude.route('/attitude/<int:repo_id>/<attitude>')
+@user_attitude.route('/attitude/<int:repo_id>/<attitude>', methods=['POST'])
 def change(repo_id, attitude):
     if not verify_attitude(attitude):
         return abort(403)

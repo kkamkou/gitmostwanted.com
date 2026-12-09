@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from time import time
 
 from sqlalchemy.dialects.mysql import INTEGER, SMALLINT
 from sqlalchemy.sql import expression
@@ -66,7 +67,10 @@ class Repo(db.Model):
             self.status_updated_at = datetime.now()
 
         if key == 'homepage':
-            value = str(Url(value[:150])) if value else None
+            try:
+                value = str(Url(value))[:150] if value else None
+            except ValueError:
+                value = None
 
         if key == 'description':
             value = str(TextWithoutSmilies(str(TextNormalized(value[:250])))) if value else None
@@ -100,9 +104,10 @@ class Repo(db.Model):
 
     @staticmethod
     def language_distinct():
-        if not hasattr(Repo.language_distinct, 'memoize'):
+        if getattr(Repo.language_distinct, 'expires_at', 0) < time():
             q = db.session.query(Repo.language).distinct().filter(Repo.language.isnot(None))
             setattr(Repo.language_distinct, 'memoize', sorted(q.all()))
+            setattr(Repo.language_distinct, 'expires_at', time() + 3600)
         return getattr(Repo.language_distinct, 'memoize')
 
     @classmethod

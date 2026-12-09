@@ -1,31 +1,32 @@
-from importlib import import_module
-from itertools import groupby
-
 import sentry_sdk
+from celery.signals import celeryd_init
 from flask import Flask
+from sentry_sdk.integrations.celery import CeleryIntegration
+from sentry_sdk.integrations.flask import FlaskIntegration
+from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
 
 def register(app: Flask):
+    """
+    The SDK holds one client per process, so each process reports to its own DSN:
+    the web process uses SENTRY_IO['flask'], the celery worker SENTRY_IO['celery'].
+    """
     if 'SENTRY_IO' not in app.config:
         return
 
-    def merged_configuration(conf: dict) -> dict:
-        defaults = {
-            'environment': app.config['ENVIRONMENT'],
-            'debug': app.config['DEBUG']
-        }
-        return {**defaults, **conf}
-
-    for (k, grp) in groupby(app.config['SENTRY_IO']):
-        mdl = 'sentry_sdk.integrations.' + k.lower()
-        integrations = map(
-            lambda key: getattr(import_module(mdl), key.title() + 'Integration')(), grp
-        )
+    def init(key: str):
+        conf = app.config['SENTRY_IO'].get(key)
+        if not conf:
+            return
         sentry_sdk.init(
-            dsn=app.config['SENTRY_IO'][k]['dsn'],
-            integrations=list(integrations),
-            **merged_configuration(
-                app.config['SENTRY_IO'][k]['configuration']
-                if 'configuration' in app.config['SENTRY_IO'][k] else {}
-            )
+            dsn=conf['dsn'],
+            integrations=[FlaskIntegration(), CeleryIntegration(), SqlalchemyIntegration()],
+            **{
+                'environment': app.config['ENVIRONMENT'],
+                'debug': app.config['DEBUG'],
+                **conf.get('configuration', {})
+            }
         )
+
+    init('flask')
+    celeryd_init.connect(lambda **_: init('celery'), weak=False)

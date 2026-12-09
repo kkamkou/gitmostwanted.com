@@ -5,7 +5,7 @@ SECRET_KEY = 'secret_key'
 SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://gitmostwanted:gitmostwanted_pwd@gmw_db/gitmostwanted?charset=utf8mb4'
 
 # celery
-CELERY_URL_BROKER = 'redis://gmw_redis:6379/0',
+CELERY_URL_BROKER = 'redis://gmw_redis:6379/0'
 CELERY_URL_BACKEND = 'redis://gmw_redis:6379/0'
 
 # oauth

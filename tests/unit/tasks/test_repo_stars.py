@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from gitmostwanted.app import db
-from gitmostwanted.tasks.repo_stars import query_stars_by_repo
+from gitmostwanted.lib.bigquery.queries import stars_by_repo_daily as query_stars_by_repo
+from gitmostwanted.models.repo import Repo
+from gitmostwanted.tasks.repo_stars import stars_mature
 
 
 class TasksRepoStarsTestCase(TestCase):
@@ -13,6 +15,35 @@ class TasksRepoStarsTestCase(TestCase):
     @classmethod
     def tearDownClass(cls):
         db.drop_all()
+
+    @mock.patch('gitmostwanted.tasks.repo_stars.results_of', return_value=[])
+    @mock.patch('gitmostwanted.tasks.repo_stars.Job')
+    @mock.patch('gitmostwanted.tasks.repo_stars.bigquery')
+    @mock.patch('gitmostwanted.tasks.repo_stars.queries.stars_by_repo_daily')
+    def test_stars_mature_candidates(self, fake_query, *_):
+        now = datetime.now()
+        for repo_id, mature, stars, checked_days_ago in (
+            (21, True, 5000, 1),    # mature: picked first despite being checked recently
+            (22, False, 500, 9),    # not mature yet, enough stars: picked after mature ones
+            (23, False, 10, 10),    # not mature yet, too few stars: never picked
+            (24, True, 5000, 5),
+        ):
+            db.session.add(Repo(
+                id=repo_id, full_name='org/r{}'.format(repo_id), name='r', mature=mature,
+                html_url='https://example.com', created_at=now, stargazers_count=stars,
+                checked_at=now - timedelta(days=checked_days_ago)
+            ))
+        db.session.commit()
+
+        stars_mature(28)
+
+        picked = [c.kwargs['repo_id'] for c in fake_query.call_args_list]
+        self.assertEqual(picked, [24, 21, 22])
+        db.session.expire_all()  # the task commits through its own session
+        self.assertEqual(db.session.get(Repo, 22).status, 'unknown')
+        self.assertEqual(db.session.get(Repo, 23).status, 'new')
+        Repo.query.delete()
+        db.session.commit()
 
     def test_query_stars_by_repo(self):
         yt = datetime.now() - timedelta(days=1)

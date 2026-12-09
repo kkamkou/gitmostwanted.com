@@ -58,7 +58,7 @@ beat_schedule = {
     'status-detect': {
         'task': 'gitmostwanted.tasks.repo_status.status_detect',
         'schedule': crontab(minute=30, hour=4),
-        'args': [28, 4]
+        'args': [28, 7]  # num_days, chunk_size (weekly chunks)
     },
     'stars-mature': {
         'task': 'gitmostwanted.tasks.repo_stars.stars_mature',

@@ -1,99 +1,24 @@
 from datetime import datetime
-from time import sleep
 
 import arrow
 
 from gitmostwanted.app import app, db, celery
-from gitmostwanted.lib.bigquery.job import Job
+from gitmostwanted.lib.bigquery import queries
+from gitmostwanted.lib.bigquery.job import Job, results_of
 from gitmostwanted.lib.github.api import repo_info_by_id
 from gitmostwanted.models import report
 from gitmostwanted.models.repo import Repo
 from gitmostwanted.services import bigquery
 
-SQL_MOST_STARRED_RANGE = """
-    SELECT
-        repo.id,
-        repo.name,
-        CAST(
-            ROUND(
-                SQRT(
-                    (
-                        COUNTIF(type = 'ForkEvent') * 3 +
-                        COUNTIF(type IN ('IssuesEvent', 'DiscussionEvent')) * 2 +
-                        COUNTIF(type IN ('WatchEvent', 'IssueCommentEvent')) + 1
-                    ) * (
-                        COUNTIF(type IN ('ReleaseEvent', 'PublicEvent')) * 5 +
-                        COUNTIF(type IN (
-                            'PullRequestEvent', 'PullRequestReviewEvent', 'MemberEvent'
-                        )) * 3 +
-                        COUNTIF(type = 'GollumEvent') * 2 +
-                        COUNTIF(type IN (
-                            'PushEvent', 'CreateEvent', 'DeleteEvent',
-                            'PullRequestReviewCommentEvent', 'CommitCommentEvent'
-                        )) + 1
-                    )
-                ) - 1
-            ) AS INT64
-        ) AS cnt
-    FROM `githubarchive.day.2*`
-    WHERE
-        _TABLE_SUFFIX BETWEEN '{0}' AND '{1}'
-    GROUP BY repo.id, repo.name
-    ORDER BY cnt DESC
-    LIMIT 50
-"""
-
-
-def results_of(j: Job):
-    while not j.complete:
-        app.logger.debug('The job is not complete, waiting...')
-        sleep(10)
-    return j.results
-
 
 @celery.task()
 def most_starred_day():
-    most_starred_sync(
-        'ReportAllDaily',
-        """
-            SELECT
-                repo.id,
-                repo.name,
-                CAST(
-                    ROUND(
-                        SQRT(
-                            (
-                                COUNTIF(type = 'ForkEvent') * 3 +
-                                COUNTIF(type IN ('IssuesEvent', 'DiscussionEvent')) * 2 +
-                                COUNTIF(type IN ('WatchEvent', 'IssueCommentEvent')) + 1
-                            ) * (
-                                COUNTIF(type IN ('ReleaseEvent', 'PublicEvent')) * 5 +
-                                COUNTIF(type IN (
-                                    'PullRequestEvent', 'PullRequestReviewEvent', 'MemberEvent'
-                                )) * 3 +
-                                COUNTIF(type = 'GollumEvent') * 2 +
-                                COUNTIF(type IN (
-                                    'PushEvent', 'CreateEvent', 'DeleteEvent',
-                                    'PullRequestReviewCommentEvent', 'CommitCommentEvent'
-                                )) + 1
-                            )
-                        ) - 1
-                    ) AS INT64
-                ) AS cnt
-            FROM `githubarchive.day.{0}`
-            GROUP BY repo.id, repo.name
-            ORDER BY cnt DESC
-            LIMIT 50
-        """.format(arrow.utcnow().shift(days=-1).format('YYYYMMDD'))
-    )
+    most_starred_sync('ReportAllDaily', queries.most_starred_day(arrow.utcnow().shift(days=-1)))
 
 
 def most_starred_by_span(model_name: str, span_name: str):
     rng = arrow.utcnow().shift(days=-1).span(span_name)
-    most_starred_sync(
-        model_name,
-        SQL_MOST_STARRED_RANGE.format(rng[0].format('YYYYMMDD')[1:], rng[1].format('YYYYMMDD')[1:])
-    )
+    most_starred_sync(model_name, queries.most_starred_range(rng[0], rng[1]))
 
 
 @celery.task()

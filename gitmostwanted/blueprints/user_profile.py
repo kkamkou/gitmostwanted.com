@@ -1,6 +1,5 @@
 import flask
 from gitmostwanted.app import db
-from gitmostwanted.tasks.github import repo_starred_star
 from gitmostwanted.models.user import User, UserAttitude
 from gitmostwanted.models.repo import Repo
 
@@ -22,27 +21,17 @@ def github_sync():
     if not flask.g.user:
         return flask.abort(403)
 
-    token, scope = flask.session.get('oauth_access_token')
-    if not token:
-        return flask.abort(403)
-
-    if 'public_repo' not in scope:
-        flask.flash('This action requires additional permissions', 'alert')
-    else:
-        repo_starred_star.delay(flask.g.user.id, token)
-        flask.flash('Synchronisation is successfully queued', 'success')
-
-    return flask.redirect(flask.url_for('user_profile.overview', name=flask.g.user.username))
+    # the sync itself is queued in user_oauth.authorized, once the token is received
+    flask.session['sync_requested'] = True
+    return flask.redirect(flask.url_for('user_oauth.login', scope='public_repo'))
 
 
-@user_profile.route('/profile/remove')
+@user_profile.route('/profile/remove', methods=['POST'])
 def remove():
     if not flask.g.user:
         return flask.abort(403)
 
-    im_sure = flask.request.args.get('im_sure', False)
-    if im_sure == 'True':
-        db.session.delete(flask.g.user)
-        db.session.commit()
+    db.session.delete(flask.g.user)
+    db.session.commit()
 
     return flask.redirect(flask.url_for('user_oauth.logout'))

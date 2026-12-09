@@ -10,9 +10,11 @@ query = db.session.query(Repo, RepoMean)\
     .order_by(RepoMean.created_at.asc())\
     .yield_per(100)
 
-if sys.argv[0] and sys.argv[0].isdigit():
-    log.info('#{0} is used as the repository id'.format(sys.argv[0]))
-    query = query.filter(Repo.id == int(sys.argv[0]))
+if len(sys.argv) > 1:
+    if not sys.argv[1].isdigit():
+        sys.exit('Usage: {0} [repository_id]'.format(sys.argv[0]))
+    log.info('#{0} is used as the repository id'.format(sys.argv[1]))
+    query = query.filter(Repo.id == int(sys.argv[1]))
 
 results = query.all()
 for result in results:

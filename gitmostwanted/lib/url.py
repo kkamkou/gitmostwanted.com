@@ -7,6 +7,17 @@ class Url:
         if url.find('://') == -1:
             url = '//' + url
         self.__url = urlparse(url, 'http')
+        if self.__url.scheme not in ('http', 'https'):
+            raise ValueError('The "{}" scheme is not supported'.format(self.__url.scheme))
 
     def __str__(self):
         return self.__url.geturl()
+
+
+def is_same_host(url: str, host: str) -> bool:
+    if '\\' in url:
+        return False
+    parts = urlparse(url.strip())
+    if parts.scheme or parts.netloc:
+        return parts.scheme in ('http', 'https') and parts.netloc == host
+    return True

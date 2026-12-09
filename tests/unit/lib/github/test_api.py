@@ -1,5 +1,7 @@
 from unittest import TestCase
 from gitmostwanted.lib.github import api
+from responses import matchers
+import requests
 import responses
 import json
 
@@ -37,6 +39,50 @@ class GithubApiTestCase(TestCase):
         data, code = api.fetch('error_endpoint')
         self.assertIsNone(data)
         self.assertEqual(code, 500)
+
+    @responses.activate
+    def test_fetch_network_error(self):
+        responses.add(
+            responses.GET, 'https://api.github.com/broken',
+            body=requests.ConnectionError('boom')
+        )
+        self.assertTupleEqual(api.fetch('broken'), (None, 0))
+
+    @responses.activate
+    def test_fetch_rate_limited(self):
+        responses.add(
+            responses.GET, 'https://api.github.com/limited', status=403,
+            headers={'X-RateLimit-Remaining': '0'}, body='{}'
+        )
+        self.assertTupleEqual(api.fetch('limited'), (None, 429))
+
+    @responses.activate
+    def test_user_starred_paginates(self):
+        url = 'https://api.github.com/user/starred'
+        page1 = [{'full_name': 'org/r{}'.format(i)} for i in range(100)]
+        page2 = [{'full_name': 'org/last'}]
+        for page, body in ((1, page1), (2, page2)):
+            responses.add(
+                responses.GET, url, status=200, json=body,
+                match=[matchers.query_param_matcher({'per_page': '100', 'page': str(page)})]
+            )
+        starred, code = api.user_starred('token')
+        self.assertEqual(code, 200)
+        self.assertEqual(len(starred), 101)
+        self.assertEqual(starred[-1]['full_name'], 'org/last')
+
+    @responses.activate
+    def test_user_starred_fails_if_any_page_fails(self):
+        url = 'https://api.github.com/user/starred'
+        responses.add(
+            responses.GET, url, status=200, json=[{'full_name': 'x/y'}] * 100,
+            match=[matchers.query_param_matcher({'per_page': '100', 'page': '1'})]
+        )
+        responses.add(
+            responses.GET, url, status=500, body='err',
+            match=[matchers.query_param_matcher({'per_page': '100', 'page': '2'})]
+        )
+        self.assertTupleEqual(api.user_starred('token'), (None, 500))
 
     def _body_rate_limit(self):
         return {

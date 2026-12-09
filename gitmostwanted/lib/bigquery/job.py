@@ -1,7 +1,11 @@
 from gitmostwanted.lib.bigquery.result import ResultJob
 from gitmostwanted.lib.bigquery.service import ServiceGmw
 from itertools import chain
+from logging import getLogger
+from time import sleep
 from uuid import uuid4
+
+log = getLogger(__name__)
 
 
 class Job:
@@ -75,6 +79,13 @@ class Job:
     def execute(self):
         self.__id = self.__insert(self.__query_str, self.__batch)
         return self.id
+
+
+def results_of(job: Job, interval: int = 10):
+    while not job.complete:
+        log.debug('The job is not complete, waiting...')
+        sleep(interval)
+    return job.results
 
 
 class JobIncompleteException(Exception):

@@ -1,11 +1,11 @@
 from datetime import datetime
-from urllib.parse import urlparse
 
 from flask import abort, Blueprint, flash, g, redirect, render_template, request, url_for
 
 from gitmostwanted.app import app, db, log
 from gitmostwanted.lib.github import api
 from gitmostwanted.lib.regex import RepoFullName
+from gitmostwanted.lib.url import is_same_host
 from gitmostwanted.models.repo import Repo, RepoMean, RepoTopics
 
 repo_information = Blueprint('repo_information', __name__)
@@ -34,7 +34,7 @@ def add():
         flash(str(err), 'alert')
     return redirect(
         request.referrer
-        if request.referrer and urlparse(request.referrer).netloc in ('', request.host)
+        if request.referrer and is_same_host(request.referrer, request.host)
         else url_for('repo_rating.top')
     )
 
@@ -42,7 +42,9 @@ def add():
 def create(name: RepoFullName) -> Repo:
     if Repo.get_one_by_full_name(str(name)):
         raise ValueError('The repository is already in the database')
-    info, _ = api.repo_info(str(name))
+    info, code = api.repo_info(str(name))
+    if not info and code != 404:
+        raise ValueError('GitHub is not available at the moment, please try again later')
     return persist(validate(info))
 
 

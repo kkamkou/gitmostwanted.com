@@ -1,21 +1,23 @@
-from flask import Blueprint, g, redirect, request, session, url_for
+from flask import Blueprint, flash, g, redirect, request, session, url_for
 
 from gitmostwanted.app import app, db
+from gitmostwanted.lib.url import is_same_host
 from gitmostwanted.models.user import User
 from gitmostwanted.services import oauth as service_oauth
+from gitmostwanted.tasks.github import repo_starred_star
 
 user_oauth = Blueprint('user_oauth', __name__)
 
 oauth = service_oauth.instance(app)
-oauth.register(
-    'github', **app.config['GITHUB_OAUTH'],
-    fetch_token=lambda: session.get('oauth_access_token')
-)
+oauth.register('github', **app.config['GITHUB_OAUTH'])
 
 
 # @todo #1:15min move before_request method to a general place or a middleware
 @app.before_request
 def load_user_from_session():
+    # the GitHub token is not kept anymore, remove it from sessions created before
+    if 'oauth_access_token' in session:
+        session.pop('oauth_access_token')
     if str(request.url_rule) not in ['/logout']:
         g.user = db.session.get(User, session['user_id']) if 'user_id' in session else None
     return None
@@ -31,7 +33,6 @@ def browser_cache_flush(response):
 
 @user_oauth.route('/logout')
 def logout():
-    session.pop('oauth_access_token', None)
     session.pop('user_id', None)
     return redirect('/')
 
@@ -47,19 +48,29 @@ def login():
 @user_oauth.route('/oauth/authorized')
 def authorized():
     next_url = url_next() or url_for('repo_rating.top')
+    sync_requested = session.pop('sync_requested', False)
 
-    resp = oauth.github.authorize_access_token()
-    if resp is None or 'access_token' not in resp:
+    token = oauth.github.authorize_access_token()
+    if token is None or 'access_token' not in token:
         return redirect(next_url)
 
     session.permanent = True
-    session['oauth_access_token'] = (resp['access_token'], resp['scope'].split(','))
 
-    result = oauth.github.get('user')
-    if result:
-        json = result.json()
-        user = user_get_or_create(json['id'], json['email'], json['login'])
-        session['user_id'] = user.id
+    result = oauth.github.get('user', token=token)
+    if not result:
+        return redirect(next_url)
+
+    json = result.json()
+    user = user_get_or_create(json['id'], json['email'], json['login'])
+    session['user_id'] = user.id
+
+    if sync_requested:
+        if 'public_repo' in token.get('scope', '').split(','):
+            repo_starred_star.delay(user.id, token['access_token'])
+            flash('Synchronisation is successfully queued', 'success')
+        else:
+            flash('This action requires additional permissions', 'alert')
+        return redirect(url_for('user_profile.overview', name=user.username))
 
     return redirect(next_url)
 
@@ -70,8 +81,12 @@ def user_get_or_create(uid: int, user_email: str, user_name: str):
         entity = User(github_id=uid, username=user_name, email=user_email or None)
         db.session.add(entity)
         db.session.commit()
+    elif entity.username != user_name:
+        entity.username = user_name
+        db.session.commit()
     return entity
 
 
 def url_next():
-    return request.args.get('next') or request.referrer or None
+    url = request.args.get('next') or request.referrer
+    return url if url and is_same_host(url, request.host) else None

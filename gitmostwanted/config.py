@@ -15,6 +15,7 @@ class Config:
     DEBUG = True
     PERMANENT_SESSION_LIFETIME = 1209600  # 14 days
     SECRET_KEY = ''
+    SESSION_COOKIE_SAMESITE = 'Lax'
     TESTING = False
 
     # SQLAlchemy
@@ -39,10 +40,12 @@ class ConfigTesting(Config):
     GITHUB_AUTH = ('Test', '')
     SECRET_KEY = 'testing'  # noqa
     TESTING = True
+    WTF_CSRF_ENABLED = False
 
 
 class ConfigProduction(Config):
     ENVIRONMENT = 'production'
 
     DEBUG = False
+    SESSION_COOKIE_SECURE = True
 

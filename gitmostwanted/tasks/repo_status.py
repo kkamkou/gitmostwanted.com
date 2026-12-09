@@ -9,12 +9,12 @@ from gitmostwanted.models.repo import Repo, RepoStars, RepoMean
 
 
 @celery.task()
-def status_detect(num_days, num_segments):
+def status_detect(num_days, chunk_size):
     repos = Repo.query.filter(Repo.status == 'unknown')
     for repo in repos:
         result = db.session.query(RepoStars.year, RepoStars.day, RepoStars.stars)\
             .filter(RepoStars.repo_id == repo.id)\
-            .order_by(expression.asc(RepoStars.year), expression.asc(RepoStars.day))\
+            .order_by(expression.desc(RepoStars.year), expression.desc(RepoStars.day))\
             .limit(num_days)\
             .all()
 
@@ -25,7 +25,7 @@ def status_detect(num_days, num_segments):
             ]
 
         val = 0 if not result else repo_mean(
-            result, num_days, num_segments, last_known_mean(repo.id)
+            result, num_days, chunk_size, last_known_mean(repo.id)
         )
 
         status_old = repo.status
@@ -70,9 +70,9 @@ def last_known_mean(repo_id: int, default: float = 0.0):
     return default if not last_mean else last_mean.value
 
 
-def repo_mean(lst: list, lst_size: int, num_segments: int, default_gap_val: float):
+def repo_mean(lst: list, lst_size: int, chunk_size: int, default_gap_val: float):
     return result_mean(
-        result_split(list(result_normalize(lst, lst_size)), num_segments),
+        result_split(list(result_normalize(lst, lst_size)), chunk_size),
         default_gap_val
     )
 
@@ -97,7 +97,6 @@ def result_normalize(lst: list, lst_size: int):
         yield 0 if key not in lst else lst[key]
 
 
-def result_split(lst: list, num_rows: int):
-    num_segments = len(lst) // num_rows
-    for i in range(num_segments):
-        yield lst[(i * num_rows):((i + 1) * num_rows)]
+def result_split(lst: list, chunk_size: int):
+    for i in range(len(lst) // chunk_size):
+        yield lst[(i * chunk_size):((i + 1) * chunk_size)]
