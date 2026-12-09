@@ -17,9 +17,6 @@ Advanced explore of github.com. Our goal is to highlight the most interesting re
 | **Mature** (`3m+`)           | Repositories with at least 3 monthly activity measurements. Only mature repositories are listed in Top.                       |
 | **List**                     | "Awesome" lists: curated collections of links rather than projects. Hidden in Top unless "Show awesome lists" is selected.    |
 
-**Worth** starts at 3 and is updated monthly: +1 while the activity holds at least 90% of its previous 3-month average,
-−1 to −4 in proportion to a decline, −3 when there is no activity. It is capped at 10.
-
 If you would like to help the project, please consider these topics:
 - GMW uses [Google BigQuery](https://cloud.google.com/bigquery/pricing) and the service is **pretty** expensive.
 - GMW is located on a private machine.

@@ -1,60 +1,40 @@
-"""
-Recompute the "worth" of repositories from their monthly means, with the rule of lib/worth.py.
+import sys
 
-Usage: python scripts/repository_worth_reset.py [--dry-run] [repository_id]
-"""
-import argparse
-from collections import Counter
-from itertools import groupby
-
-from gitmostwanted.app import app, db, log
-from gitmostwanted.lib.worth import worth_from_history
+from gitmostwanted.app import log, db
 from gitmostwanted.models.repo import Repo, RepoMean
+from gitmostwanted.tasks.repo_metadata import is_worth_decreased
 
+cache = {}
+query = db.session.query(Repo, RepoMean)\
+    .filter(Repo.id == RepoMean.repo_id)\
+    .order_by(RepoMean.created_at.asc())\
+    .yield_per(100)
 
-def recompute(repo_id: int = None, dry_run: bool = False) -> dict:
-    start, maximum = app.config['REPOSITORY_WORTH_DEFAULT'], app.config['REPOSITORY_WORTH_MAX']
+if len(sys.argv) > 1:
+    if not sys.argv[1].isdigit():
+        sys.exit('Usage: {0} [repository_id]'.format(sys.argv[0]))
+    log.info('#{0} is used as the repository id'.format(sys.argv[1]))
+    query = query.filter(Repo.id == int(sys.argv[1]))
 
-    means = db.select(RepoMean.repo_id, RepoMean.value)\
-        .order_by(RepoMean.repo_id, RepoMean.created_at)
-    current = db.select(Repo.id, Repo.worth)
-    if repo_id is not None:
-        means = means.where(RepoMean.repo_id == repo_id)
-        current = current.where(Repo.id == repo_id)
+results = query.all()
+for result in results:
+    repo, mean = result
 
-    computed = {}
-    rows = db.session.execute(means.execution_options(yield_per=10000))
-    for rid, values in groupby(rows, key=lambda row: row[0]):
-        computed[rid] = worth_from_history([v for _, v in values], start, maximum)
+    if repo.id not in cache:
+        cache[repo.id] = {'prev': mean.value, 'worth': 3, 'mature': 0}
+        continue
 
-    before = dict(db.session.execute(current).all())
-    changed = {rid: w for rid, w in computed.items() if rid in before and before[rid] != w}
+    prev, curr = cache[repo.id]['prev'], mean.value
+    cache[repo.id]['mature'] += 1
+    cache[repo.id]['prev'] = curr
+    cache[repo.id]['worth'] += -1 if is_worth_decreased(curr, prev) else 1
 
-    if not dry_run:
-        for i, (rid, worth) in enumerate(changed.items(), 1):
-            db.session.query(Repo).filter(Repo.id == rid).update({Repo.worth: worth})
-            if i % 500 == 0:
-                db.session.commit()
-        db.session.commit()
+    log.info(
+        '#{0}: prev value is {1}, next value is {2} > worth is: {3} (now {4}); mature: {5}'
+        .format(repo.id, prev, curr, cache[repo.id]['worth'], repo.worth, cache[repo.id]['mature'])
+    )
 
-    solid = app.config['REPOSITORY_WORTH_SOLID']
-    after = {**before, **changed}
-    return {
-        'repositories': len(before),
-        'changed': len(changed),
-        'solid_before': sum(1 for w in before.values() if w >= solid),
-        'solid_after': sum(1 for w in after.values() if w >= solid),
-        'worth_after': dict(sorted(Counter(after.values()).items())),
-    }
+    repo.worth = cache[repo.id]['worth']
+    repo.mature = cache[repo.id]['mature'] > 2
 
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    parser.add_argument('repository_id', nargs='?', type=int)
-    parser.add_argument('--dry-run', action='store_true', help='report only, change nothing')
-    args = parser.parse_args()
-
-    with app.app_context():
-        summary = recompute(args.repository_id, args.dry_run)
-    log.info('Worth reset%s: %s', ' (dry run)' if args.dry_run else '', summary)
-    print(summary)
+    db.session.commit()
