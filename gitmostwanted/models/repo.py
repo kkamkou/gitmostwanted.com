@@ -150,3 +150,5 @@ class RepoMean(db.Model):
         default=date.today, nullable=False, primary_key=True
     )
     value = db.Column(db.Float(), nullable=False)
+    # rank among the repositories measured in the same period, NULL = no signal (lib/worth.py)
+    percentile = db.Column(db.Float(), nullable=True)

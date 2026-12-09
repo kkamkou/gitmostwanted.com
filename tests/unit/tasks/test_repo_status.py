@@ -1,13 +1,14 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from itertools import chain
 from types import GeneratorType
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from gitmostwanted.app import db
 from gitmostwanted.models.repo import Repo
 from gitmostwanted.models.repo import RepoMean, RepoStars
 from gitmostwanted.tasks.repo_status import \
-    last_known_mean, repo_mean, result_mean, result_normalize, result_split, status_detect
+    last_known_mean, repo_mean, result_mean, result_normalize, result_split, status_detect, \
+    status_refresh
 
 
 class TasksRepoStatusTestCase(TestCase):
@@ -103,8 +104,8 @@ class TasksRepoStatusTestCase(TestCase):
 
         status_detect(28, 7)
 
-        repo = db.session.get(Repo, 2)
-        self.assertEqual(repo.status, 'promising')
+        # all 28 days across the new year are read: 10 stars every day
+        self.assertEqual(self._measured(2), 10)
 
     def test_status_detect_uses_latest_days(self):
         db.session.add(
@@ -120,4 +121,86 @@ class TasksRepoStatusTestCase(TestCase):
 
         status_detect(28, 7)
 
-        self.assertEqual(db.session.get(Repo, 3).status, 'promising')
+        self.assertEqual(self._measured(3), 10)  # the inactive older days are not used
+
+    def _measured(self, repo_id):
+        return RepoMean.query.filter_by(repo_id=repo_id, created_at=date.today()).one().value
+
+    def _repo_with_ranks(self, repo_id, worth, ranks):
+        db.session.add(Repo(
+            created_at=datetime.now(), full_name='test/w{}'.format(repo_id), name='w',
+            html_url='http://py.test', id=repo_id, status='unknown', worth=worth
+        ))
+        db.session.add(RepoStars(repo_id=repo_id, year=2026, day=1, stars=1))
+        for i, rank in enumerate(ranks):
+            db.session.add(RepoMean(
+                repo_id=repo_id, created_at=date(2024 + i // 12, 1 + i % 12, 1), value=1,
+                percentile=rank
+            ))
+        db.session.commit()
+
+    def _peers(self, values):
+        # measurements of other repositories within the last 60 days
+        for i, value in enumerate(values):
+            repo_id = 500 + i
+            db.session.add(Repo(
+                created_at=datetime.now(), full_name='test/p{}'.format(repo_id), name='p',
+                html_url='http://py.test', id=repo_id, status='promising'
+            ))
+            db.session.add(RepoMean(
+                repo_id=repo_id, created_at=date.today() - timedelta(days=5), value=value
+            ))
+        db.session.commit()
+
+    @mock.patch('gitmostwanted.tasks.repo_status.repo_mean')
+    def test_status_detect_ranks_and_applies_worth_step(self, fake_mean):
+        RepoMean.query.filter(RepoMean.created_at > date.today() - timedelta(days=60)).delete()
+        db.session.commit()
+        self._peers(range(1, 101))  # values 1..100
+        self._repo_with_ranks(4, 10, [90] * 12)
+        self._repo_with_ranks(5, 4, [50] * 12)
+        self._repo_with_ranks(6, 7, [90] * 12)
+
+        fake_mean.side_effect = lambda *args: {4: 25.5, 5: 52.5, 6: 0.05}[args[3]]
+        last_known = mock.patch(
+            'gitmostwanted.tasks.repo_status.last_known_mean', side_effect=lambda rid: rid
+        )
+        with last_known:
+            status_detect(28, 7)
+
+        db.session.expire_all()
+        measured = {
+            m.repo_id: m for m in RepoMean.query.filter(
+                RepoMean.repo_id.in_((4, 5, 6)), RepoMean.created_at == date.today()
+            )
+        }
+        result = {
+            i: (db.session.get(Repo, i).worth, db.session.get(Repo, i).status) for i in (4, 5, 6)
+        }
+        # p25: 65 points below its 12-month median -> -1
+        self.assertEqual(result[4], (9, 'promising'))
+        self.assertAlmostEqual(measured[4].percentile, 25, delta=1)
+        # holding its rank above p42 -> +1
+        self.assertEqual(result[5], (5, 'promising'))
+        # no signal -> unchanged, shown as hopeless, stored without a rank
+        self.assertEqual(result[6], (7, 'hopeless'))
+        self.assertIsNone(measured[6].percentile)
+
+    def test_status_refresh_keeps_worth(self):
+        cases = ((60, 'promising', 7), (61, 'hopeless', 5), (62, 'hopeless', -1))
+        for repo_id, status, worth in cases:
+            repo = Repo(
+                created_at=datetime.now(), full_name='test/r{}'.format(repo_id), name='r',
+                html_url='http://py.test', id=repo_id, status=status, worth=worth
+            )
+            repo.status_updated_at = datetime.now() - timedelta(days=30)
+            db.session.add(repo)
+        db.session.commit()
+
+        status_refresh(28)
+
+        db.session.expire_all()
+        self.assertEqual(
+            [(r.worth, r.status) for r in (db.session.get(Repo, i) for i in (60, 61, 62))],
+            [(7, 'new'), (5, 'new'), (-1, 'deleted')]
+        )

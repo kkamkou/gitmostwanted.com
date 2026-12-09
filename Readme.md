@@ -17,6 +17,12 @@ Advanced explore of github.com. Our goal is to highlight the most interesting re
 | **Mature** (`3m+`)           | Repositories with at least 3 monthly activity measurements. Only mature repositories are listed in Top.                       |
 | **List**                     | "Awesome" lists: curated collections of links rather than projects. Hidden in Top unless "Show awesome lists" is selected.    |
 
+**Worth** starts at 3, is capped at 10 and changes with every monthly activity measurement. A measurement is ranked against
+the repositories measured in the previous 60 days: the bottom 11% loses 1, falling 20+ points below the repository's own
+median rank of its previous 12 measurements loses 1, a rank of 42 or more gains 1. Near-zero values carry no signal and
+change nothing: since 2025-05-23 GH Archive misses most event types ([gharchive.org#310](https://github.com/igrigorik/gharchive.org/issues/310)),
+so absolute values are not comparable over time. See `gitmostwanted/lib/worth.py`.
+
 If you would like to help the project, please consider these topics:
 - GMW uses [Google BigQuery](https://cloud.google.com/bigquery/pricing) and the service is **pretty** expensive.
 - GMW is located on a private machine.

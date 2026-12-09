@@ -1,3 +1,4 @@
+from bisect import insort
 from datetime import date, datetime, timedelta
 from statistics import variance, mean
 from types import GeneratorType
@@ -5,11 +6,13 @@ from types import GeneratorType
 from sqlalchemy.sql import expression
 
 from gitmostwanted.app import db, celery, log
+from gitmostwanted.lib.worth import PEERS_DAYS, SIGNAL_FLOOR, is_hopeless, percentile, worth_step
 from gitmostwanted.models.repo import Repo, RepoStars, RepoMean
 
 
 @celery.task()
 def status_detect(num_days, chunk_size):
+    peers = peers_of(date.today())
     repos = Repo.query.filter(Repo.status == 'unknown')
     for repo in repos:
         result = db.session.query(RepoStars.year, RepoStars.day, RepoStars.stars)\
@@ -27,16 +30,30 @@ def status_detect(num_days, chunk_size):
         val = 0 if not result else repo_mean(
             result, num_days, chunk_size, last_known_mean(repo.id)
         )
+        rank = percentile(val, peers)
+        if rank is not None:
+            insort(peers, val)
 
-        status_old = repo.status
-        repo.status = 'hopeless' if val < 1 else 'promising'
+        ranks = [p for (p,) in db.session.query(RepoMean.percentile)
+                 .filter(RepoMean.repo_id == repo.id, RepoMean.created_at < date.today())
+                 .order_by(RepoMean.created_at)]
+        step = worth_step(ranks + [rank])
+
+        status_old, worth_old = repo.status, repo.worth
+        repo.status = 'hopeless' if is_hopeless(rank) else 'promising'
+        repo.worth = repo.worth + step
 
         log.info(
-            'Repository status of {0}({1}) has been changed to {2} (was: {3}), val: {4}'
-            .format(repo.id, repo.full_name, repo.status, status_old, val)
+            'Repository status of {0}({1}) has been changed to {2} (was: {3}), val: {4}, '
+            'percentile: {5}, worth: {6} (was: {7})'
+            .format(
+                repo.id, repo.full_name, repo.status, status_old, val, rank, repo.worth, worth_old
+            )
         )
 
-        db.session.merge(RepoMean(repo=repo, value=val, created_at=date.today()))
+        db.session.merge(
+            RepoMean(repo=repo, value=val, percentile=rank, created_at=date.today())
+        )
         db.session.commit()
 
 
@@ -51,15 +68,20 @@ def status_refresh(num_days):
     for repo in repos:
         RepoStars.query.filter(RepoStars.repo_id == repo.id).delete()
 
-        if repo.status != 'promising':
-            repo.worth += -1
-        else:
-            repo.worth += 1
-            log.info('The "worth" value for {0} has been increased by 1'.format(repo.full_name))
-
+        # the worth is changed in status_detect, together with the new measurement
         repo.status = 'new' if repo.worth > -1 else 'deleted'
 
         db.session.commit()
+
+
+def peers_of(day: date) -> list:
+    """Sorted values with signal measured within PEERS_DAYS up to `day`."""
+    return sorted(
+        v for (v,) in db.session.query(RepoMean.value)
+        .filter(RepoMean.created_at > day - timedelta(days=PEERS_DAYS))
+        .filter(RepoMean.created_at <= day)
+        .filter(RepoMean.value >= SIGNAL_FLOOR)
+    )
 
 
 def last_known_mean(repo_id: int, default: float = 0.0):

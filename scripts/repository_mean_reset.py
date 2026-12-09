@@ -5,7 +5,8 @@ from gitmostwanted.lib.bigquery import queries
 from gitmostwanted.lib.bigquery.job import Job, results_of
 from gitmostwanted.models.repo import Repo, RepoMean, RepoStars
 from gitmostwanted.services import bigquery
-from gitmostwanted.tasks.repo_status import last_known_mean, repo_mean
+from gitmostwanted.lib.worth import percentile
+from gitmostwanted.tasks.repo_status import last_known_mean, peers_of, repo_mean
 
 
 now = datetime.now()
@@ -45,9 +46,11 @@ for result in results:
 
     for key in lst.keys():
         avg = repo_mean(lst[key], 28, 7, last_known_mean(result.id))
-        db.session.add(
-            RepoMean(repo_id=result.id, created_at=datetime.strptime(key, '%Y %m'), value=avg)
-        )
+        created_at = datetime.strptime(key, '%Y %m').date()
+        db.session.add(RepoMean(
+            repo_id=result.id, created_at=created_at, value=avg,
+            percentile=percentile(avg, peers_of(created_at))
+        ))
         db.session.commit()
 
     db.session.query(Repo).filter(Repo.id == result.id)\
