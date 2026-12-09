@@ -37,13 +37,14 @@ beat_schedule = {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_month',
         'schedule': crontab(minute=0, hour=10, day_of_month=1)
     },
+    # the long spans run on different days, so their scans don't add up on the 1st of January
     'most-starred-quarter': {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_quarter',
-        'schedule': crontab(minute=0, hour=10, day_of_month=1, month_of_year='1,4,7,10')
+        'schedule': crontab(minute=0, hour=10, day_of_month=2, month_of_year='1,4,7,10')
     },
     'most-starred-year': {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_year',
-        'schedule': crontab(minute=0, hour=11, day_of_month=1, month_of_year=1)
+        'schedule': crontab(minute=0, hour=10, day_of_month=3, month_of_year=1)
     },
     'status-refresh': {
         'task': 'gitmostwanted.tasks.repo_status.status_refresh',
@@ -55,9 +56,11 @@ beat_schedule = {
         'schedule': crontab(minute=30, hour=4),
         'args': [28, 7]  # num_days, chunk_size (weekly chunks)
     },
+    # the largest BigQuery consumer (one 28-day scan per repository), spread evenly over the week:
+    # 57 repositories daily is the former budget of 100 repositories on 4 days a week
     'stars-mature': {
         'task': 'gitmostwanted.tasks.repo_stars.stars_mature',
-        'schedule': crontab(minute=30, hour=3, day_of_week='*/2'),
-        'args': [28]
+        'schedule': crontab(minute=30, hour=3),
+        'args': [28, 57]  # num_days, num_repos
     }
 }

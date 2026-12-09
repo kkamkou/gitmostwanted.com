@@ -8,7 +8,7 @@ from gitmostwanted.services import bigquery
 
 
 @celery.task()
-def stars_mature(num_days):
+def stars_mature(num_days, num_repos=57):
     service = bigquery.instance(app)
 
     jobs = []
@@ -21,7 +21,7 @@ def stars_mature(num_days):
             (Repo.stargazers_count >= app.config['REPOSITORY_STARS_MIN'])
         )\
         .order_by(Repo.mature.desc(), Repo.checked_at.asc())\
-        .limit(100)  # donations will increase this number
+        .limit(num_repos)  # donations will increase this number
     for repo in repos:
         query = queries.stars_by_repo_daily(
             repo_id=repo.id, date_from=datetime.now() + timedelta(days=num_days * -1),

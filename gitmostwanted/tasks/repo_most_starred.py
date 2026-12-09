@@ -16,9 +16,14 @@ def most_starred_day():
     most_starred_sync('ReportAllDaily', queries.most_starred_day(arrow.utcnow().shift(days=-1)))
 
 
-def most_starred_by_span(model_name: str, span_name: str):
-    rng = arrow.utcnow().shift(days=-1).span(span_name)
+def most_starred_by_span(model_name: str, span_name: str, anchor: arrow.Arrow = None):
+    rng = (anchor or arrow.utcnow().shift(days=-1)).span(span_name)
     most_starred_sync(model_name, queries.most_starred_range(rng[0], rng[1]))
+
+
+def previous_span(span_name: str) -> arrow.Arrow:
+    # the last day of the previous span, so the task can run on any day of the current one
+    return arrow.utcnow().floor(span_name).shift(days=-1)
 
 
 @celery.task()
@@ -28,17 +33,17 @@ def most_starred_week():
 
 @celery.task()
 def most_starred_month():
-    most_starred_by_span('ReportAllMonthly', 'month')
+    most_starred_by_span('ReportAllMonthly', 'month', previous_span('month'))
 
 
 @celery.task()
 def most_starred_quarter():
-    most_starred_by_span('ReportAllQuarterly', 'quarter')
+    most_starred_by_span('ReportAllQuarterly', 'quarter', previous_span('quarter'))
 
 
 @celery.task()
 def most_starred_year():
-    most_starred_by_span('ReportAllYearly', 'year')
+    most_starred_by_span('ReportAllYearly', 'year', previous_span('year'))
 
 
 def most_starred_sync(model_name: str, query: str):

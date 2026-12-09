@@ -35,10 +35,14 @@ class TasksRepoStarsTestCase(TestCase):
             ))
         db.session.commit()
 
-        stars_mature(28)
-
+        stars_mature(28, 2)  # the daily budget is respected
         picked = [c.kwargs['repo_id'] for c in fake_query.call_args_list]
-        self.assertEqual(picked, [24, 21, 22])
+        self.assertEqual(picked, [24, 21])
+
+        fake_query.reset_mock()
+        stars_mature(28)
+        picked = [c.kwargs['repo_id'] for c in fake_query.call_args_list]
+        self.assertEqual(picked, [22])
         db.session.expire_all()  # the task commits through its own session
         self.assertEqual(db.session.get(Repo, 22).status, 'unknown')
         self.assertEqual(db.session.get(Repo, 23).status, 'new')
