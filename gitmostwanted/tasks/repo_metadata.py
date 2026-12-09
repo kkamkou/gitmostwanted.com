@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 
-from sqlalchemy.sql import func, expression
+from sqlalchemy.sql import func
 
-from gitmostwanted.app import app, log, db, celery
+from gitmostwanted.app import log, db, celery
 from gitmostwanted.lib.awesome import is_awesome_list
 from gitmostwanted.lib.github import api
 from gitmostwanted.models.repo import Repo, RepoMean, RepoTopics
@@ -84,40 +84,7 @@ def metadata_refresh(num_days):
 
 
 @celery.task()
-def metadata_trend(num_days):
-    results = db.session.query(
-        RepoMean.repo_id, func.substring_index(
-            func.group_concat(
-                RepoMean.value.op('ORDER BY')(expression.desc(RepoMean.created_at))
-            ), ',', 2)
-        )\
-        .filter(RepoMean.created_at >= datetime.now() - timedelta(days=num_days))\
-        .group_by(RepoMean.repo_id)\
-        .all()
-    for result in filter(lambda x: ',' in x[1], results):
-        curr, prev = map(lambda v: float(v), result[1].split(','))
-        if is_worth_decreased(curr, prev):
-            log.info(
-                'Mean value of {0} is {1}, previous was {2}. The "worth" has been decreased by 1'
-                .format(result[0], curr, prev)
-            )
-            db.session.query(Repo)\
-                .filter(Repo.id == result[0])\
-                .update({Repo.worth: Repo.worth - 1})
-            db.session.commit()
-
-
-@celery.task()
 def metadata_erase():
-    cnt = Repo.query\
-        .filter((Repo.worth < -5) & (Repo.worth_max <= app.config['REPOSITORY_WORTH_DEFAULT'] * 3))\
-        .delete()
+    cnt = Repo.query.filter(Repo.worth < -5).delete()
     log.info('{0} repositories has been removed (worthless)'.format(cnt))
     db.session.commit()
-
-
-# defines the logic to determinate if worth is really decreased or just slightly jumped down
-def is_worth_decreased(curr, prev):
-    if curr < 3:
-        return True
-    return curr < prev and ((prev - curr) * 100 / prev) >= 10

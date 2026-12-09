@@ -5,6 +5,7 @@ from types import GeneratorType
 from sqlalchemy.sql import expression
 
 from gitmostwanted.app import db, celery, log
+from gitmostwanted.lib.worth import worth_step
 from gitmostwanted.models.repo import Repo, RepoStars, RepoMean
 
 
@@ -31,9 +32,20 @@ def status_detect(num_days, chunk_size):
         status_old = repo.status
         repo.status = 'hopeless' if val < 1 else 'promising'
 
+        previous = [m.value for m in reversed(
+            RepoMean.query
+            .filter(RepoMean.repo_id == repo.id, RepoMean.created_at < date.today())
+            .order_by(expression.desc(RepoMean.created_at))
+            .limit(3)
+            .all()
+        )]
+        worth_old = repo.worth
+        repo.worth = repo.worth + worth_step(val, previous)
+
         log.info(
-            'Repository status of {0}({1}) has been changed to {2} (was: {3}), val: {4}'
-            .format(repo.id, repo.full_name, repo.status, status_old, val)
+            'Repository status of {0}({1}) has been changed to {2} (was: {3}), val: {4}, '
+            'worth: {5} (was: {6})'
+            .format(repo.id, repo.full_name, repo.status, status_old, val, repo.worth, worth_old)
         )
 
         db.session.merge(RepoMean(repo=repo, value=val, created_at=date.today()))
@@ -51,12 +63,7 @@ def status_refresh(num_days):
     for repo in repos:
         RepoStars.query.filter(RepoStars.repo_id == repo.id).delete()
 
-        if repo.status != 'promising':
-            repo.worth += -1
-        else:
-            repo.worth += 1
-            log.info('The "worth" value for {0} has been increased by 1'.format(repo.full_name))
-
+        # the worth is changed in status_detect, together with the new mean value
         repo.status = 'new' if repo.worth > -1 else 'deleted'
 
         db.session.commit()

@@ -1,13 +1,14 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from itertools import chain
 from types import GeneratorType
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from gitmostwanted.app import db
 from gitmostwanted.models.repo import Repo
 from gitmostwanted.models.repo import RepoMean, RepoStars
 from gitmostwanted.tasks.repo_status import \
-    last_known_mean, repo_mean, result_mean, result_normalize, result_split, status_detect
+    last_known_mean, repo_mean, result_mean, result_normalize, result_split, status_detect, \
+    status_refresh
 
 
 class TasksRepoStatusTestCase(TestCase):
@@ -121,3 +122,52 @@ class TasksRepoStatusTestCase(TestCase):
         status_detect(28, 7)
 
         self.assertEqual(db.session.get(Repo, 3).status, 'promising')
+
+    def _repo_with_history(self, repo_id, worth, means):
+        db.session.add(Repo(
+            created_at=datetime.now(), full_name='test/w{}'.format(repo_id), name='w',
+            html_url='http://py.test', id=repo_id, status='unknown', worth=worth
+        ))
+        db.session.add(RepoStars(repo_id=repo_id, year=2026, day=1, stars=1))
+        for i, value in enumerate(means):
+            db.session.add(RepoMean(repo_id=repo_id, created_at=date(2026, 1 + i, 1), value=value))
+        db.session.commit()
+
+    @mock.patch('gitmostwanted.tasks.repo_status.repo_mean')
+    def test_status_detect_applies_worth_step(self, fake_mean):
+        self._repo_with_history(4, 10, [100, 100, 100])
+        fake_mean.return_value = 50  # half of the 3-month baseline
+
+        status_detect(28, 7)
+
+        db.session.expire_all()
+        repo = db.session.get(Repo, 4)
+        self.assertEqual((repo.worth, repo.status), (8, 'promising'))
+
+        self._repo_with_history(5, 4, [100, 100, 100])
+        fake_mean.return_value = 0.5  # dead
+
+        status_detect(28, 7)
+
+        db.session.expire_all()
+        repo = db.session.get(Repo, 5)
+        self.assertEqual((repo.worth, repo.status), (1, 'hopeless'))
+
+    def test_status_refresh_keeps_worth(self):
+        cases = ((6, 'promising', 7), (7, 'hopeless', 5), (8, 'hopeless', -1))
+        for repo_id, status, worth in cases:
+            repo = Repo(
+                created_at=datetime.now(), full_name='test/r{}'.format(repo_id), name='r',
+                html_url='http://py.test', id=repo_id, status=status, worth=worth
+            )
+            repo.status_updated_at = datetime.now() - timedelta(days=30)
+            db.session.add(repo)
+        db.session.commit()
+
+        status_refresh(28)
+
+        db.session.expire_all()
+        self.assertEqual(
+            [(r.worth, r.status) for r in (db.session.get(Repo, i) for i in (6, 7, 8))],
+            [(7, 'new'), (5, 'new'), (-1, 'deleted')]
+        )

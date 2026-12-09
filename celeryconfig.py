@@ -25,11 +25,6 @@ beat_schedule = {
         'schedule': crontab(minute=30, hour=1),
         'args': [3]
     },
-    'metadata-trend': {
-        'task': 'gitmostwanted.tasks.repo_metadata.metadata_trend',
-        'schedule': crontab(minute=0, hour=5, day_of_month=1),
-        'args': [56]
-    },
 #    'most-starred-day': {
 #        'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_day',
 #        'schedule': crontab(minute=0, hour=8)
