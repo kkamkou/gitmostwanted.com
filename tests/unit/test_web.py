@@ -91,6 +91,32 @@ class WebTestCase(TestCase):
         db.session.delete(emerging)
         db.session.commit()
 
+    def test_top_hides_retired_repositories(self):
+        live = Repo(
+            id=107, full_name='org/live', name='live', html_url='https://example.com/7',
+            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=100
+        )
+        retired = Repo(
+            id=108, full_name='org/retired', name='retired', html_url='https://example.com/8',
+            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=100,
+            status='deleted'
+        )
+        db.session.add_all([live, retired])
+        db.session.commit()
+
+        body = self.app.get('/').data.decode('utf-8')
+        self.assertIn(live.full_name, body)
+        self.assertNotIn(retired.full_name, body)
+
+        for sort_by in ('momentum', 'stars'):
+            body = self.app.get('/top/{}/'.format(sort_by)).data.decode('utf-8')
+            self.assertIn(live.full_name, body)
+            self.assertNotIn(retired.full_name, body)
+
+        db.session.delete(live)
+        db.session.delete(retired)
+        db.session.commit()
+
     def test_top_hides_awesome_lists_by_default(self):
         project = Repo(
             id=105, full_name='org/project', name='project', html_url='https://example.com/5',

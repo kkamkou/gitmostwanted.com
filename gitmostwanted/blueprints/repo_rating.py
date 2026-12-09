@@ -17,7 +17,10 @@ repo_rating = Blueprint('repo_rating', __name__)
 )
 @repo_rating.route('/topic/<topic>/<sort_by>/<filter_worth_by>/<int:page>')
 def top(page, sort_by, filter_worth_by, topic=None):
-    query = Repo.filter_by_args(Repo.query, request.args).filter(Repo.mature.is_(True))
+    # retired repositories keep their historical worth; they must not fill the ranking
+    query = Repo.filter_by_args(Repo.query, request.args)\
+        .filter(Repo.mature.is_(True))\
+        .filter(Repo.status != 'deleted')
     velocity = func.coalesce(
         db.session.query(RepoMean.value)
         .filter(RepoMean.repo_id == Repo.id)
