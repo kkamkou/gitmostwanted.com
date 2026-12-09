@@ -29,6 +29,7 @@ class Repo(db.Model):
     __tablename__ = 'repos'
 
     id = db.Column(db.BigInteger, primary_key=True)
+    awesome = db.Column(db.Boolean, nullable=False, server_default=expression.false(), index=True)
     checked_at = db.Column(db.DateTime, index=True)
     created_at = db.Column(db.DateTime, nullable=False, index=True)
     description = db.Column(db.String(250))

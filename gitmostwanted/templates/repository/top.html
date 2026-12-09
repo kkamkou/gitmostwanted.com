@@ -36,39 +36,40 @@
     {% set f_status = request.args.get('status') %}
     {% set f_mature = request.args.get('mature') %}
     {% set f_term = request.args.get('term') or None %}
+    {% set f_awesome = request.args.get('awesome') or None %}
     {% set has_any_filter = True if (f_lang or f_status or f_mature or f_term or topic) else False %}
 
-    {% call repository_filter(languages) %}
+    {% call repository_filter(languages, show_awesome=True) %}
       <div class="subnav-cluster">
         <div class="segmented-control" role="tablist" aria-label="Sort repositories">
           <a class="seg-item {{ 'active' if sort_by == 'wanted' }}"
-             href="{{ url_for('repo_rating.top', sort_by='wanted', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+             href="{{ url_for('repo_rating.top', sort_by='wanted', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
             Wanted
           </a>
           <a class="seg-item {{ 'active' if sort_by == 'momentum' }}"
-             href="{{ url_for('repo_rating.top', sort_by='momentum', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+             href="{{ url_for('repo_rating.top', sort_by='momentum', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
             Momentum
           </a>
           <a class="seg-item {{ 'active' if sort_by == 'stars' }}"
-             href="{{ url_for('repo_rating.top', sort_by='stars', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+             href="{{ url_for('repo_rating.top', sort_by='stars', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
             Stars
           </a>
         </div>
 
         <div class="segmented-control segmented-subtle" role="tablist" aria-label="Filter by worth tier">
           <a class="seg-item {{ 'active' if filter_worth_by == 'solid' }}"
-             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by='solid', topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by='solid', topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
             Solid
           </a>
           <a class="seg-item {{ 'active' if filter_worth_by == 'rising' }}"
-             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by='rising', topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by='rising', topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
             Rising
           </a>
         </div>
 
         {% if topic %}
           <a class="topic-active-chip"
-             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by=filter_worth_by, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}"
+             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by=filter_worth_by, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}"
              title="Clear topic filter">
             <span>#{{ topic }}</span>
             <span class="chip-close">&times;</span>
@@ -120,7 +121,8 @@
   {{
     pagination(
       repos, lang=request.args.get('lang'), status=request.args.get('status'),
-      mature=request.args.get('mature'), term=request.args.get('term')
+      mature=request.args.get('mature'), term=request.args.get('term'),
+      awesome=request.args.get('awesome')
     ) if repos.pages
   }}
 {% endblock %}

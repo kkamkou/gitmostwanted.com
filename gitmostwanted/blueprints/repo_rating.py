@@ -50,6 +50,9 @@ def top(page, sort_by, filter_worth_by, topic=None):
     if topic:
         query = query.join(RepoTopics).filter(RepoTopics.title == topic)
 
+    if not request.args.get('awesome'):
+        query = query.filter(Repo.awesome.is_(False))
+
     for f in [sort for sort in (sorts['wanted'] if sort_by not in sorts else sorts[sort_by])]:
         query = query.order_by(f)
 

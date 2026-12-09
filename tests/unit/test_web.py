@@ -91,6 +91,38 @@ class WebTestCase(TestCase):
         db.session.delete(emerging)
         db.session.commit()
 
+    def test_top_hides_awesome_lists_by_default(self):
+        project = Repo(
+            id=105, full_name='org/project', name='project', html_url='https://example.com/5',
+            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=100
+        )
+        listing = Repo(
+            id=106, full_name='org/awesome-things', name='awesome-things', awesome=True,
+            html_url='https://example.com/6', created_at=datetime.now(), mature=True,
+            worth_max=9, worth=9, stargazers_count=100
+        )
+        db.session.add_all([project, listing])
+        db.session.commit()
+
+        body = self.app.get('/').data.decode('utf-8')
+        self.assertIn(project.full_name, body)
+        self.assertNotIn(listing.full_name, body)
+        self.assertIn('name="awesome"', body)  # the filter to show them
+
+        body = self.app.get('/?awesome=1').data.decode('utf-8')
+        self.assertIn(project.full_name, body)
+        self.assertIn(listing.full_name, body)
+        self.assertIn('pill-awesome', body)
+        self.assertIn('awesome=1', body)  # sort and tier links keep the filter
+
+        self.assertNotIn(
+            'name="awesome"', self.app.get('/trending/', follow_redirects=True).data.decode('utf-8')
+        )
+
+        db.session.delete(project)
+        db.session.delete(listing)
+        db.session.commit()
+
     def test_trending_ranges(self):
         for rng in ['week', 'month', 'quarter', 'year']:
             res = self.app.get('/trending/{}'.format(rng), follow_redirects=True)
@@ -340,6 +372,7 @@ class WebTestCase(TestCase):
             self.assertEqual(added.stargazers_count, payload['stargazers_count'])
             self.assertEqual(added.license, payload['license']['key'])
             self.assertTrue(added.mature)
+            self.assertFalse(added.awesome)
             self.assertEqual({t.title for t in added.topics}, {'python', 'cli', prefix})
             self.assertIn(
                 'The repository is already in the database',

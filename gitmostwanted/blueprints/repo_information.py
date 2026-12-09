@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import abort, Blueprint, flash, g, redirect, render_template, request, url_for
 
 from gitmostwanted.app import app, db, log
+from gitmostwanted.lib.awesome import is_awesome_list
 from gitmostwanted.lib.github import api
 from gitmostwanted.lib.regex import RepoFullName
 from gitmostwanted.lib.url import is_same_host
@@ -65,6 +66,7 @@ def validate(info: dict) -> dict:
 def persist(info: dict) -> Repo:
     repo = Repo(
         id=info['id'],
+        awesome=is_awesome_list(info['name'], info.get('language'), info.get('topics')),
         checked_at=datetime.now(),
         created_at=datetime.strptime(info['created_at'], '%Y-%m-%dT%H:%M:%SZ'),
         description=info.get('description'),

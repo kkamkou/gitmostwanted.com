@@ -60,6 +60,22 @@ class TasksRepoMetadataTestCase(TestCase):
         repo = db.session.get(Repo, 10)
         self.assertEqual({t.title for t in repo.topics}, {'keep'})
         self.assertEqual(repo.license, 'x' * 20)
+        self.assertFalse(repo.awesome)
+        self._cleanup()
+
+    @mock.patch('gitmostwanted.tasks.repo_metadata.api.repo_info_by_id')
+    def test_refresh_detects_awesome_list(self, fake):
+        repo = self._repo(14)
+        fake.return_value = {
+            'description': None, 'forks_count': 1, 'full_name': repo.full_name, 'homepage': None,
+            'language': 'Go', 'open_issues_count': 0, 'size': 1, 'stargazers_count': 1,
+            'subscribers_count': 1, 'license': None, 'topics': ['awesome', 'awesome-list']
+        }, 200
+
+        metadata_refresh(14)
+
+        db.session.expire_all()
+        self.assertTrue(db.session.get(Repo, 14).awesome)
         self._cleanup()
 
     @mock.patch('gitmostwanted.tasks.repo_metadata.api.repo_info_by_id')
@@ -86,4 +102,3 @@ class TasksRepoMetadataTestCase(TestCase):
         db.session.expire_all()
         self.assertEqual(db.session.get(Repo, 13).worth, 4)
         self._cleanup()
-

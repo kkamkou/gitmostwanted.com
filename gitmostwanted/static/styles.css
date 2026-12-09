@@ -834,6 +834,12 @@ input:focus-visible {
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
+.pill-awesome {
+  background: rgba(236, 72, 153, 0.12);
+  color: #ec4899;
+  border: 1px solid rgba(236, 72, 153, 0.3);
+}
+
 .pill-worth-up {
   background: var(--accent-soft);
   color: var(--accent);

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.sql import func, expression
 
 from gitmostwanted.app import app, log, db, celery
+from gitmostwanted.lib.awesome import is_awesome_list
 from gitmostwanted.lib.github import api
 from gitmostwanted.models.repo import Repo, RepoMean, RepoTopics
 
@@ -69,6 +70,12 @@ def metadata_refresh(num_days):
                     .format(repo.id, repo.full_name, topics)
                 )
                 repo.topics = [RepoTopics(title=t) for t in sorted(topics)]
+
+        awesome = is_awesome_list(
+            details.get('name', repo.name), details['language'], details.get('topics')
+        )
+        if awesome != repo.awesome:
+            repo.awesome = awesome
 
         db.session.commit()
 
