@@ -164,34 +164,9 @@ input:focus-visible {
 }
 
 .brand-logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--accent), #6366f1);
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.3);
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.brand-title {
-  font-weight: 700;
-  font-size: 0.98rem;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.brand-subtitle {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.7rem;
-  color: var(--text-muted);
+  display: block;
+  width: 123px;
+  height: 40px;
 }
 
 .primary-nav {
@@ -2113,8 +2088,8 @@ input:focus-visible {
   }
 
   /* lists: the search joins the logo, the list starts right below the filters */
-  body:has(.filter-bar) .brand-text {
-    display: none;
+  body:has(.filter-bar) .brand-logo {
+    width: 40px; /* only the mark */
   }
 
   .site-main:has(.filter-bar) {

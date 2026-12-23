@@ -51,4 +51,3 @@ class ConfigProduction(Config):
     DEBUG = False
     SEND_FILE_MAX_AGE_DEFAULT = 2592000  # 30 days, the assets are versioned with ?v=
     SESSION_COOKIE_SECURE = True
-

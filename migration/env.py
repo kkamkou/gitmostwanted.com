@@ -16,7 +16,9 @@ config = context.config
 fileConfig(config.config_file_name)
 
 # Custom connection url
-config.set_main_option('sqlalchemy.url', app.config.get('SQLALCHEMY_DATABASE_URI').replace('%', '%%'))
+config.set_main_option(
+    'sqlalchemy.url', app.config.get('SQLALCHEMY_DATABASE_URI').replace('%', '%%')
+)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -65,5 +67,6 @@ def run_migrations_online():
         context.configure(connection=connection, **config_custom)
         with context.begin_transaction():
             context.run_migrations()
+
 
 run_migrations_offline() if context.is_offline_mode() else run_migrations_online()

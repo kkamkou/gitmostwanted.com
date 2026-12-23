@@ -13,7 +13,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}?v=7">
-    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}?v=7" sizes="32x32">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}?v=7" type="image/svg+xml">
     <script>
       (function () {
         try {
@@ -33,16 +34,8 @@
       <header class="site-header">
         <div class="container header-inner">
           <div class="brand-group">
-            <a href="{{ url_for('repo_rating.top') }}" class="brand-link">
-              <span class="brand-logo" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                </svg>
-              </span>
-              <span class="brand-text">
-                <span class="brand-title">GitHub Explore</span>
-                <span class="brand-subtitle">gitmostwanted</span>
-              </span>
+            <a href="{{ url_for('repo_rating.top') }}" class="brand-link" aria-label="gitmostwanted">
+              <svg class="brand-logo" viewBox="0 0 306.42 100" preserveAspectRatio="xMinYMid slice" aria-hidden="true"><use href="{{ url_for('static', filename='images/logo.svg') }}#logo"></use></svg>
             </a>
 
             <nav class="primary-nav" aria-label="Main Navigation">

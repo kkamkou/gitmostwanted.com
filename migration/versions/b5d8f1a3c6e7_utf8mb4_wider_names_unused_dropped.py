@@ -40,6 +40,16 @@ def upgrade():
             existing_nullable=nullable
         )
 
+    # the same as in the models, otherwise --autogenerate reports them every time
+    op.alter_column(
+        'repos', 'worth', type_=mysql.SMALLINT(display_width=2),
+        existing_type=mysql.TINYINT(display_width=1), existing_nullable=False,
+        existing_server_default='3'
+    )
+    for table in ('report_all_quarterly', 'report_all_yearly'):
+        op.execute('UPDATE {} SET cnt_watch = 0 WHERE cnt_watch IS NULL'.format(table))
+        op.alter_column(table, 'cnt_watch', existing_type=sa.Integer(), nullable=False)
+
     op.drop_index(op.f('ix_repos_last_reset_at'), table_name='repos')
     op.drop_column('repos', 'last_reset_at')
     op.drop_column('repos', 'worth_max')
@@ -65,4 +75,4 @@ def downgrade():
     )
     op.add_column('repos', sa.Column('last_reset_at', sa.DateTime(), nullable=True))
     op.create_index(op.f('ix_repos_last_reset_at'), 'repos', ['last_reset_at'], unique=False)
-    # the lengths and the character set stay, shrinking them could cut the data
+    # the types and the character set stay, shrinking them could cut the data

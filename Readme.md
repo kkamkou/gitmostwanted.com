@@ -3,7 +3,13 @@
 [![Coverage Status](https://coveralls.io/repos/github/kkamkou/gitmostwanted.com/badge.svg?branch=HEAD)](https://coveralls.io/github/kkamkou/gitmostwanted.com?branch=HEAD)
 [![0pdd](https://www.0pdd.com/svg?name=kkamkou/gitmostwanted.com)](https://www.0pdd.com/p?name=kkamkou/gitmostwanted.com)
 
-# gitmostwanted
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/lockup-dark.svg">
+    <img src="docs/logo/lockup.svg" alt="gitmostwanted" height="80">
+  </picture>
+</h1>
+
 Advanced explore of github.com. Our goal is to highlight the most interesting repositories and exclude others. You can find some concepts in the [Wiki](https://github.com/kkamkou/gitmostwanted.com/wiki).
 
 ## Terminology & Categories
