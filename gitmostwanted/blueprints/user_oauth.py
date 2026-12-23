@@ -1,10 +1,11 @@
+from authlib.integrations.flask_client import OAuthError
 from flask import Blueprint, flash, g, redirect, request, session, url_for
 
-from gitmostwanted.app import app, db
+from gitmostwanted.app import app, db, log
 from gitmostwanted.lib.url import is_same_host
 from gitmostwanted.models.user import User
 from gitmostwanted.services import oauth as service_oauth
-from gitmostwanted.tasks.github import repo_starred_star
+from gitmostwanted.tasks.github import repo_starred_star, token_encrypt
 
 user_oauth = Blueprint('user_oauth', __name__)
 
@@ -26,8 +27,8 @@ def load_user_from_session():
 # @todo #2:15min move after_request method to a general place or a middleware
 @app.after_request
 def browser_cache_flush(response):
-    response.headers['X-UA-Compatible'] = 'IE=Edge,chrome=1'
-    response.headers['Cache-Control'] = 'no-cache'
+    if request.endpoint != 'static':
+        response.headers['Cache-Control'] = 'no-cache'
     return response
 
 
@@ -50,7 +51,12 @@ def authorized():
     next_url = url_next() or url_for('repo_rating.top')
     sync_requested = session.pop('sync_requested', False)
 
-    token = oauth.github.authorize_access_token()
+    try:
+        token = oauth.github.authorize_access_token()
+    except OAuthError as err:  # e.g. cancelled by the user or an outdated login page
+        log.info('GitHub login is not completed: %s', err)
+        flash('GitHub login was not completed, please try again', 'alert')
+        return redirect(next_url)
     if token is None or 'access_token' not in token:
         return redirect(next_url)
 
@@ -61,12 +67,12 @@ def authorized():
         return redirect(next_url)
 
     json = result.json()
-    user = user_get_or_create(json['id'], json['email'], json['login'])
+    user = user_get_or_create(json['id'], json['login'])
     session['user_id'] = user.id
 
     if sync_requested:
         if 'public_repo' in token.get('scope', '').split(','):
-            repo_starred_star.delay(user.id, token['access_token'])
+            repo_starred_star.delay(user.id, token_encrypt(token['access_token']))
             flash('Synchronisation is successfully queued', 'success')
         else:
             flash('This action requires additional permissions', 'alert')
@@ -75,10 +81,10 @@ def authorized():
     return redirect(next_url)
 
 
-def user_get_or_create(uid: int, user_email: str, user_name: str):
+def user_get_or_create(uid: int, user_name: str):
     entity = User.query.filter_by(github_id=uid).first()
     if not entity:
-        entity = User(github_id=uid, username=user_name, email=user_email or None)
+        entity = User(github_id=uid, username=user_name)
         db.session.add(entity)
         db.session.commit()
     elif entity.username != user_name:

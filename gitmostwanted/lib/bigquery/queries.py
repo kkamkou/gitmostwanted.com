@@ -26,24 +26,27 @@ SCORE = """
 """
 
 _MOST_STARRED = """
-    SELECT repo.id, repo.name, {score} AS cnt
-    FROM {source}
-    GROUP BY repo.id, repo.name
+    SELECT repo.id, {score} AS cnt
+    FROM `githubarchive.day.2*`
+    WHERE _TABLE_SUFFIX BETWEEN '{date_from}' AND '{date_to}'
+    GROUP BY repo.id
     ORDER BY cnt DESC
     LIMIT 50
 """
 
+# BigQuery bills the scanned days, not the matched rows: one query for all repositories costs as
+# much as a query for a single one
 _STARS_BY_REPO = """
     SELECT
+        repo.id,
         {score} AS stars,
         EXTRACT(YEAR FROM created_at) AS y,
-        EXTRACT(DAYOFYEAR FROM created_at) AS doy,
-        EXTRACT(MONTH FROM created_at) AS mon
-    FROM `githubarchive.{tables}`
+        EXTRACT(DAYOFYEAR FROM created_at) AS doy
+    FROM `githubarchive.day.2*`
     WHERE
         _TABLE_SUFFIX BETWEEN '{date_from}' AND '{date_to}'
-        AND repo.id = {id}
-    GROUP BY y, mon, doy
+        AND repo.id IN ({ids})
+    GROUP BY repo.id, y, doy
 """
 
 
@@ -52,29 +55,14 @@ def _day_suffix(d: date) -> str:
     return d.strftime('%Y%m%d')[1:]
 
 
-def most_starred_day(day: date) -> str:
-    return _MOST_STARRED.format(
-        score=SCORE, source='`githubarchive.day.{}`'.format(day.strftime('%Y%m%d'))
-    )
-
-
 def most_starred_range(date_from: date, date_to: date) -> str:
     return _MOST_STARRED.format(
-        score=SCORE,
-        source="`githubarchive.day.2*` WHERE _TABLE_SUFFIX BETWEEN '{}' AND '{}'"
-        .format(_day_suffix(date_from), _day_suffix(date_to))
+        score=SCORE, date_from=_day_suffix(date_from), date_to=_day_suffix(date_to)
     )
 
 
-def stars_by_repo_daily(repo_id: int, date_from: date, date_to: date) -> str:
+def stars_by_repo_daily(repo_ids: list, date_from: date, date_to: date) -> str:
     return _STARS_BY_REPO.format(
-        score=SCORE, tables='day.2*', id=repo_id,
+        score=SCORE, ids=', '.join(str(int(i)) for i in repo_ids),
         date_from=_day_suffix(date_from), date_to=_day_suffix(date_to)
-    )
-
-
-def stars_by_repo_monthly(repo_id: int, date_from: date, date_to: date) -> str:
-    return _STARS_BY_REPO.format(
-        score=SCORE, tables='month.*', id=repo_id,
-        date_from=date_from.strftime('%Y%m'), date_to=date_to.strftime('%Y%m')
     )

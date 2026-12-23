@@ -29,6 +29,7 @@ services:
     environment:
       - GMW_APP_SETTINGS=/opt/gitmostwanted/instance.cfg
       - GMW_GITHUB_SHA=${GMW_GITHUB_SHA}
+      - GMW_APP_ENV=development
     depends_on:
       gmw_db:
         condition: service_healthy
@@ -43,7 +44,9 @@ services:
     user: gitmostwanted
     restart: unless-stopped
     entrypoint: ["/opt/gitmostwanted/entrypoint.sh", "celery"]
+    stop_grace_period: 1m  # running tasks are finished first
     environment:
+      - GMW_APP_ENV=development
       - GMW_APP_SETTINGS=/opt/gitmostwanted/instance.cfg
     volumes:
       - .:/opt/gitmostwanted

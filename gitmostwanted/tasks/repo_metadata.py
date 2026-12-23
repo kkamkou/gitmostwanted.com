@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+from sqlalchemy.exc import DataError
 from sqlalchemy.sql import func
 
 from gitmostwanted.app import log, db, celery
@@ -22,6 +23,34 @@ def metadata_maturity(num_months):
     return repos.count()
 
 
+def repo_update(repo: Repo, details: dict):
+    repo.checked_at = datetime.now()
+
+    for key in [
+        'description', 'forks_count', 'full_name', 'homepage', 'html_url', 'language', 'name',
+        'open_issues_count', 'size', 'stargazers_count', 'subscribers_count'
+    ]:
+        if getattr(repo, key) != details[key]:
+            setattr(repo, key, details[key])
+
+    if 'license' in details:
+        repo.license = details['license'].get('key', 'unlicense')[:20] \
+            if details['license'] else None
+
+    if 'topics' in details:
+        topics = {t[:30] for t in (details['topics'] or []) if t}
+        if topics != set(t.title for t in repo.topics):
+            log.info(
+                'Repository {0}({1}) has a new list of topics: {2}'
+                .format(repo.id, repo.full_name, topics)
+            )
+            repo.topics = [RepoTopics(title=t) for t in sorted(topics)]
+
+    awesome = is_awesome_list(details['name'], details['language'], details.get('topics'))
+    if awesome != repo.awesome:
+        repo.awesome = awesome
+
+
 @celery.task()
 def metadata_refresh(num_days):
     repos = Repo.query\
@@ -31,7 +60,8 @@ def metadata_refresh(num_days):
                 (Repo.checked_at <= datetime.now() - timedelta(days=num_days))
             )
         )\
-        .limit(1000)  # GitHub allows only 5000 calls per day within a token
+        .order_by(Repo.checked_at)\
+        .limit(1000)  # GitHub allows 5000 calls per hour within a token
 
     for repo in repos:
         details, code = api.repo_info_by_id(repo.id)
@@ -39,7 +69,7 @@ def metadata_refresh(num_days):
             if code in (401, 429):
                 log.warning('GitHub API is not accessible (code={0}), stopping'.format(code))
                 break
-            if 400 <= code < 500:
+            if code in (404, 410, 451):  # gone, other codes say nothing about the repository
                 repo.worth -= 1
                 db.session.commit()
                 log.info(
@@ -48,36 +78,13 @@ def metadata_refresh(num_days):
                 )
             continue
 
-        repo.checked_at = datetime.now()
-
-        for key in [
-            'description', 'forks_count', 'full_name', 'homepage', 'language', 'open_issues_count',
-            'size', 'stargazers_count', 'subscribers_count'
-        ]:
-            if getattr(repo, key) != details[key]:
-                setattr(repo, key, details[key])
-
-        if 'license' in details and details['license'] is not None:
-            license_tmp = details['license'].get('key', 'unlicense')[:20]
-            if license_tmp != repo.license:
-                setattr(repo, 'license', license_tmp)
-
-        if 'topics' in details:
-            topics = {t[:30] for t in (details['topics'] or []) if t}
-            if topics != set(t.title for t in repo.topics):
-                log.info(
-                    'Repository {0}({1}) has a new list of topics: {2}'
-                    .format(repo.id, repo.full_name, topics)
-                )
-                repo.topics = [RepoTopics(title=t) for t in sorted(topics)]
-
-        awesome = is_awesome_list(
-            details.get('name', repo.name), details['language'], details.get('topics')
-        )
-        if awesome != repo.awesome:
-            repo.awesome = awesome
-
-        db.session.commit()
+        try:
+            repo_update(repo, details)
+            db.session.commit()
+        except DataError as e:
+            db.session.rollback()
+            log.error('Repository {0} cannot be updated: {1}'.format(repo.id, e.orig))
+            continue
 
         log.info('Repository {0}({1}) has been updated'.format(repo.id, repo.full_name))
     return repos.count()
@@ -88,4 +95,3 @@ def metadata_erase():
     cnt = Repo.query.filter(Repo.worth < -5).delete()
     log.info('{0} repositories has been removed (worthless)'.format(cnt))
     db.session.commit()
-

@@ -6,70 +6,46 @@
   {% set page_title = 'Trending' %}
 {% endif %}
 
-{% from "macros/attitude.html" import user_attitude %}
-{% from "macros/repository.html" import repository, repository_filter %}
+{% from "macros/filter.html" import filter_bar %}
+{% from "macros/repository.html" import repository %}
 
 {% block body %}
-  {% set entry_list = entries.all() %}
-  {% set f_lang = request.args.get('lang') if request.args.get('lang') != 'All' else None %}
-  {% set f_status = request.args.get('status') %}
-  {% set f_mature = request.args.get('mature') %}
+  {% set f_lang = request.args.get('lang') or None %}
+  {% set f_status = request.args.get('status') or None %}
+  {% set f_mature = request.args.get('mature') or None %}
   {% set f_term = request.args.get('term') or None %}
-  {% set has_any_filter = True if (f_lang or f_status or f_mature or f_term) else False %}
 
   <section class="page-section" id="gh-entries">
     <div class="page-intro">
-      <div>
-        <h1 class="page-heading">Trending Repositories</h1>
-        <p class="page-subheading">Fastest growing GitHub projects over the past {{ rng }}</p>
-      </div>
-      {% if entry_list %}
-        <div class="page-counter">
-          <span class="badge badge-mono">{{ entry_list|length }} {{ 'repository' if entry_list|length == 1 else 'repositories' }}</span>
-        </div>
-      {% endif %}
+      <h1 class="page-heading">Trending Repositories</h1>
+      <p class="page-subheading">Most active GitHub projects over the past {{ rng }}</p>
     </div>
 
-    {% call repository_filter(languages) %}
-      <div class="subnav-cluster">
-        <div class="segmented-control" role="tablist" aria-label="Trending time range">
-          {% for r in ['week', 'month', 'quarter', 'year'] %}
-            <a class="seg-item {{ 'active' if rng == r }}"
-               href="{{ url_for('repo_trending.list_by_range', rng=r, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
-              {{ r|capitalize() }}
-            </a>
-          {% endfor %}
-        </div>
+    {% call filter_bar(
+      url_for('repo_trending.list_by_range', rng=rng), entries|length, total, languages,
+      [('mature', 'Age', '1' if request.args.get('mature') else '', [('', 'Any', ''), ('1', '3+ months', '')])]
+    ) %}
+      <div class="segmented-control" role="tablist" aria-label="Trending time range">
+        {% for r in ['week', 'month', 'quarter', 'year'] %}
+          <a class="seg-item {{ 'active' if rng == r }}"
+             href="{{ url_for('repo_trending.list_by_range', rng=r, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+            {{ r|capitalize() }}
+          </a>
+        {% endfor %}
       </div>
     {% endcall %}
 
     <ul class="repo-grid">
-      {% for (entry, attitude) in entry_list %}
-        {% call(repo) repository(entry.repo) %}
-          <div class="stat-group">
-            <span class="delta-badge" title="New stars in {{ rng }}">
-              +{{ entry.cnt_watch|number_humanize }}
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-            </span>
-            {% if repo.mature %}
-              <a href="{{ url_for('repo_information.details', repo_id=repo.id) }}"
-                 class="stat-btn" title="View popularity analytics"
-                 data-ajax-modal="repoDetailsModal">
-                <span>{{ repo.stargazers_count|number_humanize }}</span>
-                <svg class="stat-chart-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-              </a>
-            {% endif %}
-          </div>
-          {% if g.user %}
-            {{ user_attitude(repo.id, attitude) }}
-          {% endif %}
+      {% for (entry, attitude) in entries %}
+        {% call(repo) repository(entry.repo, attitude, trends.get(entry.id), loop.index) %}
+          <span class="delta-badge" title="Activity score in the past {{ rng }}: stars, forks, issues, commits, releases"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg> {{ entry.cnt_watch|number_humanize }}</span>
         {% endcall %}
       {% else %}
         <li class="empty-state-item">
           <div class="empty-state">
             <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
             <p>No entries found</p>
-            {% if has_any_filter %}
+            {% if f_lang or f_status or f_mature or f_term %}
               <span class="empty-state-sub">No trending repositories matched the current search or filter criteria.</span>
               <a href="{{ url_for('repo_trending.list_by_range', rng=rng) }}" class="btn btn-ghost btn-sm">Clear all filters</a>
             {% endif %}
@@ -78,8 +54,4 @@
       {% endfor %}
     </ul>
   </section>
-
-  <div id="repoDetailsModal" class="modal-backdrop" aria-labelledby="repoDetailsModalTitle" aria-hidden="true" role="dialog">
-    <div class="modal-dialog modal-lg" id="repoDetailsModalContent"></div>
-  </div>
 {% endblock %}

@@ -8,6 +8,9 @@ SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://gitmostwanted:gitmostwanted_pwd@gmw_d
 CELERY_URL_BROKER = 'redis://gmw_redis:6379/0'
 CELERY_URL_BACKEND = 'redis://gmw_redis:6379/0'
 
+# github API: a user name and a personal access token, None is limited to 60 requests per hour
+GITHUB_AUTH = None  # ('user', 'token')
+
 # oauth
 GITHUB_OAUTH = {
     'client_id': None,

@@ -1,0 +1,88 @@
+{#
+  `url` leads to the first page of the list; a group kept in its path is written there as __name__.
+  `groups` are (name, label, current value, options), options are (value, text, hint),
+  the first option is the default one.
+#}
+{% macro filter_bar(url, found, total, languages, groups) -%}
+  {% set lang = request.args.get('lang', '') if request.args.get('lang') != 'All' else '' %}
+  {% set term = request.args.get('term', '') %}
+  {% set options = [('', 'Any', '')] %}
+  {% if lang and lang not in languages|map(attribute=0) %}{% do options.append((lang, lang, 0)) %}{% endif %}
+  {% for name, cnt in languages %}{% do options.append((name, name, cnt)) %}{% endfor %}
+  {% set status = request.args.get('status') if request.args.get('status') in ('promising', 'hopeless') else '' %}
+  {% set groups = [
+    ('lang', 'Language', lang, options),
+    ('status', 'Momentum', status, [('', 'Any', ''), ('promising', 'Growing', ''), ('hopeless', 'Cooling', '')])
+  ] + groups %}
+
+  {% set path = namespace(url=url) %}
+  {% set active = {'term': term} if term else {} %}
+  {% set chips = [('term', '“' ~ term ~ '”')] if term else [] %}
+  {% for name, label, current, options in groups %}
+    {% if '__' ~ name ~ '__' in url %}
+      {% set path.url = path.url|replace('__' ~ name ~ '__', current) %}
+    {% elif current != options[0][0] %}
+      {% do active.update({name: current}) %}
+      {% for value, text, hint in options if value == current %}{% do chips.append((name, text if name in ('lang', 'status') else label ~ ': ' ~ text)) %}{% endfor %}
+    {% endif %}
+  {% endfor %}
+
+  <form class="filter-bar" method="get" action="{{ path.url }}" data-url="{{ url }}" data-found="{{ found }}" autocomplete="off">
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="text" name="term" maxlength="120" value="{{ term }}" class="search-input"
+             placeholder="Search {{ total }} {{ 'repository' if total == 1 else 'repositories' }}" aria-label="Search by name">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+    </div>
+
+    <div class="filter-pills">
+      {{ caller() if caller }}
+      {% for name, label, current, options in groups %}
+        {% for value, text, hint in options if value == current %}
+          <button type="button" class="filter-pill {{ 'active' if current != options[0][0] }} {{ 'filter-pill-sort' if name == 'sort_by' }}"
+                  data-filter="{{ name }}" aria-expanded="false" aria-controls="filter-{{ name }}">
+            <span>{{ label }}: <b>{{ text }}</b></span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+        {% endfor %}
+      {% endfor %}
+    </div>
+
+    <div class="filter-panel">
+      <div class="filter-panel-head">
+        <b>Filters</b>
+        <a href="{{ path.url }}">Clear all</a>
+        <button type="button" class="modal-close" data-filter-close aria-label="Close">&times;</button>
+      </div>
+      {% for name, label, current, options in groups %}
+        <fieldset class="filter-group" id="filter-{{ name }}">
+          <legend>{{ label }}</legend>
+          {% if options|length > 10 %}
+            <input type="search" class="form-input filter-find" placeholder="Find a {{ label|lower }}" aria-label="Find a {{ label|lower }}">
+          {% endif %}
+          <div class="filter-options">
+            {% for value, text, hint in options %}
+              <label class="filter-option">
+                <input type="radio" name="{{ name }}" value="{{ value }}" {{ 'checked' if value == current }}>
+                {% if name == 'lang' and value %}<span class="lang-dot" data-lang="{{ value|lower }}"></span>{% endif %}
+                <span>{{ text }}</span>
+                {% if hint != '' %}<span class="filter-hint">{{ hint }}</span>{% endif %}
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary filter-submit">Show {{ found }} {{ 'repository' if found == 1 else 'repositories' }}</button>
+    </div>
+  </form>
+
+  <div class="filter-summary {{ '' if chips else 'filter-summary-idle' }}">
+    <span class="filter-found">{{ found }}{{ ' of %s'|format(total) if total != found }} {{ 'repository' if total == 1 else 'repositories' }}</span>
+    {% for name, text in chips %}
+      {% set rest = active.copy() %}
+      {% do rest.pop(name) %}
+      <a class="filter-chip" href="{{ path.url }}{{ '?' ~ rest|urlencode if rest }}" title="Remove this filter">{{ text }} <span aria-hidden="true">&times;</span></a>
+    {% endfor %}
+    {% if chips %}<a class="filter-clear" href="{{ path.url }}">Clear all</a>{% endif %}
+  </div>
+{%- endmacro %}

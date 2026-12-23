@@ -1,207 +1,75 @@
-{% macro repository(repo) -%}
-  <li data-url="{{ repo.html_url }}" class="repo-card {{ repo.status }} {{ 'is-solid-card' if repo.worth >= config.REPOSITORY_WORTH_SOLID }}">
-    <div class="repo-card-inner">
-      <div class="repo-card-top">
-        <div class="repo-title-row">
-          <h3 class="repo-title">
-            <a href="{{ repo.html_url }}" target="_blank" rel="noopener" title="{{ repo.full_name }}"
-               class="repo-link {{ 'is-solid' if repo.worth >= config.REPOSITORY_WORTH_SOLID }}">
-              {% if '/' in repo.full_name %}
-                <span class="repo-owner">{{ repo.full_name.split('/')[0] }}/</span><span class="repo-name">{{ repo.full_name.split('/', 1)[1] }}</span>
-              {% else %}
-                <span class="repo-name">{{ repo.full_name }}</span>
-              {% endif %}
-            </a>
-          </h3>
+{% from "macros/attitude.html" import user_attitude %}
 
-          <div class="repo-badges">
-            {% if repo.awesome %}
-              <span class="status-pill pill-awesome" title="Awesome list (a curated collection of links, not a project)">List</span>
-            {% endif %}
-
-            {% if repo.mature %}
-              <span class="status-pill pill-mature" title="Mature repository (tracked for 3+ months)">3m+</span>
-            {% endif %}
-
-            {% if repo.status == 'promising' %}
-              <span class="status-pill pill-promising" title="Promising / Rising (Strong star growth momentum)">
-                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
-                <span>Rising</span>
-              </span>
-            {% elif repo.status == 'hopeless' %}
-              <span class="status-pill pill-hopeless" title="Hopeless (Declining star growth momentum)">
-                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>
-                <span>Cooling</span>
-              </span>
-            {% endif %}
-
-            {% if repo.worth != config.REPOSITORY_WORTH_DEFAULT %}
-              {% if repo.worth > config.REPOSITORY_WORTH_DEFAULT %}
-                <span class="status-pill pill-worth-up" title="Worth score: {{ repo.worth }} (Worth checking out)">
-                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path></svg>
-                  <span>{{ repo.worth }}</span>
-                </span>
-              {% else %}
-                <span class="status-pill pill-worth-down" title="Worth score: {{ repo.worth }} (Losing popularity)">
-                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="8" y1="15" x2="16" y2="15"></line><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
-                  <span>{{ repo.worth }}</span>
-                </span>
-              {% endif %}
-            {% endif %}
-          </div>
-        </div>
-
-        {% if repo.description %}
-          <p class="repo-description">{{ repo.description }}</p>
-        {% else %}
-          <p class="repo-description repo-description-empty">No description provided.</p>
-        {% endif %}
-
-        {% if repo.homepage %}
-          <a href="{{ repo.homepage }}" target="_blank" rel="noopener" class="repo-homepage" title="{{ repo.homepage }}">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
-            <span>{{ repo.homepage | replace('https://', '') | replace('http://', '') | trim('/') }}</span>
-          </a>
-        {% endif %}
-      </div>
-
-      <div class="repo-card-footer">
-        <div class="repo-meta-left">
-          {% if repo.language %}
-            <span class="lang-badge">
-              <span class="lang-dot" data-lang="{{ repo.language|lower }}"></span>
-              <span>{{ repo.language }}</span>
-            </span>
-          {% else %}
-            <span class="lang-badge lang-badge-muted">
-              <span class="lang-dot"></span>
-              <span>Polyglot</span>
-            </span>
-          {% endif %}
-        </div>
-
-        <div class="repo-meta-right">
-          {{ caller(repo) }}
-        </div>
-      </div>
-    </div>
-  </li>
+{% macro lang_badge(language) -%}
+  <span class="lang-badge {{ '' if language else 'lang-badge-muted' }}">
+    <span class="lang-dot" data-lang="{{ language|lower if language }}"></span>
+    <span>{{ language or 'Polyglot' }}</span>
+  </span>
 {%- endmacro %}
 
-{% macro repository_filter(languages, show_awesome=False) -%}
-  {% set has_search = True if request.args.get('term') else False %}
-  {% set has_lang = True if (request.args.get('lang') and request.args.get('lang') != 'All') else False %}
-  {% set has_status = True if request.args.get('status') in ('promising', 'hopeless') else False %}
-  {% set has_mature = True if request.args.get('mature') else False %}
-  {% set has_awesome = True if (show_awesome and request.args.get('awesome')) else False %}
-  {% set preset_count = (1 if has_lang else 0) + (1 if has_status else 0) + (1 if has_mature else 0) + (1 if has_awesome else 0) %}
-  {% set has_preset = preset_count > 0 %}
+{% macro full_name(name) -%}
+  {% if '/' in name %}<span class="repo-owner">{{ name.split('/')[0] }}/</span>{% endif %}<span class="repo-name">{{ name.split('/', 1)[-1] }}</span>
+{%- endmacro %}
 
-  <div class="toolbar-wrapper">
-    <form class="repository-filter" method="get">
-      <div class="toolbar-main">
-        <div class="toolbar-slot">
-          {{ caller() }}
-        </div>
+{% macro trend_line(ranks) -%}
+  {% set line = ranks|sparkline %}
+  {% if line %}
+    {% set dots = line.split() %}
+    <svg class="trend-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points="{{ line }} {{ dots[-1].split(',')[0] }},100 {{ dots[0].split(',')[0] }},100"></polygon>
+      <polyline points="{{ line }}"></polyline>
+      <path d="M{{ dots[-1] }}h0"></path>
+    </svg>
+  {% endif %}
+{%- endmacro %}
 
-        <div class="toolbar-controls">
-          <div class="search-box">
-            <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input type="text" name="term" maxlength="120"
-                   value="{{ request.args.get('term', '') }}"
-                   placeholder="Search repositories..."
-                   class="search-input"
-                   aria-label="Search by name">
-            {% if has_search %}
-              <button type="button" class="search-clear" title="Clear search" data-clear-search aria-label="Clear search">&times;</button>
-            {% else %}
-              <kbd class="search-kbd" aria-hidden="true">/</kbd>
-            {% endif %}
-          </div>
-
-          <button type="button" data-section="preset"
-                  aria-expanded="{{ 'true' if has_preset else 'false' }}"
-                  class="btn btn-sm filter-toggle-btn repository-filter {{ 'active' if has_preset else '' }}">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-            <span>Filters</span>
-            {% if has_preset %}
-              <span class="filter-count">{{ preset_count }}</span>
-            {% endif %}
-          </button>
-        </div>
-      </div>
-
-      <div class="preset filter-drawer {{ '' if has_preset else 'hide' }}">
-        <div class="filter-drawer-inner">
-          <div class="filter-group">
-            <label class="filter-label" for="filter-lang">Language</label>
-            <select id="filter-lang" name="lang" class="filter-select">
-              <option value="All">All Languages</option>
-              {% for (lang,) in languages %}
-                <option value="{{ lang }}" {{ 'selected="selected"' if request.args.get('lang') == lang }}>{{ lang }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">Momentum</span>
-            <div class="filter-chips">
-              <label class="chip-toggle" title="Show only Promising (Rising) repositories with star growth momentum">
-                <input id="statusPromising" type="radio" value="promising" name="status"
-                       {{ 'checked' if request.args.get('status') == 'promising' }}>
-                <span class="chip-body">
-                  <span class="status-pill pill-promising">Rising</span>
-                </span>
-              </label>
-
-              <label class="chip-toggle" title="Show only Hopeless repositories with declining star growth">
-                <input id="statusHopeless" type="radio" value="hopeless" name="status"
-                       {{ 'checked' if request.args.get('status') == 'hopeless' }}>
-                <span class="chip-body">
-                  <span class="status-pill pill-hopeless">Cooling</span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">Age</span>
-            <div class="filter-chips">
-              <label class="chip-toggle" title="Show only mature repositories (tracked for 3+ months)">
-                <input id="maturityFlag" type="checkbox" name="mature" value="1"
-                       {{ 'checked' if request.args.get('mature') }}>
-                <span class="chip-body">
-                  <span class="status-pill pill-mature">3m+</span>
-                  <span>Mature only</span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          {% if show_awesome %}
-            <div class="filter-group">
-              <span class="filter-label">Type</span>
-              <div class="filter-chips">
-                <label class="chip-toggle" title="Awesome lists are hidden by default: they collect links rather than being projects">
-                  <input id="awesomeFlag" type="checkbox" name="awesome" value="1"
-                         {{ 'checked' if request.args.get('awesome') }}>
-                  <span class="chip-body">
-                    <span class="status-pill pill-awesome">List</span>
-                    <span>Show awesome lists</span>
-                  </span>
-                </label>
-              </div>
-            </div>
-          {% endif %}
-
-          <div class="filter-actions">
-            <button type="button" class="btn btn-ghost btn-sm" data-reset-filters>
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
-              <span>Reset All</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </form>
+{% macro topic_links(topics) -%}
+  <div class="topics-list">
+    {% for topic in topics %}
+      <a class="topic-tag" href="{{ url_for('repo_rating.top', topic=topic.title) }}">{{ topic.title }}</a>
+    {% endfor %}
   </div>
+{%- endmacro %}
+
+{% macro repository(repo, attitude=None, trend=None, position=None) -%}
+  <li class="repo-card {{ repo.status }}">
+    <div class="repo-head">
+      <h3 class="repo-title">
+        {% if position %}<span class="repo-position" title="Position in the list">{{ position }}</span>{% endif %}
+        <a href="{{ repo.html_url }}" target="_blank" rel="noopener" title="{{ repo.full_name }}" class="repo-link">{{ full_name(repo.full_name) }}</a>
+      </h3>
+
+      <div class="repo-badges">
+        {% if repo.awesome %}
+          <span class="status-pill pill-awesome" title="Awesome list (a curated collection of links, not a project)">List</span>
+        {% endif %}
+        {% if repo.status == 'hopeless' %}
+          <span class="status-pill pill-hopeless" title="Little activity compared with other repositories">
+            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>
+            <span>Cooling</span>
+          </span>
+        {% endif %}
+      </div>
+    </div>
+
+    <p class="repo-description {{ '' if repo.description else 'repo-description-empty' }}">{{ repo.description or 'No description provided.' }}</p>
+
+    <div class="repo-tags">
+      {{ topic_links(repo.topics[:3]) if repo.topics }}
+      {{ user_attitude(repo.id, attitude) if g.user }}
+    </div>
+
+    <div class="repo-meta">
+      {{ lang_badge(repo.language) }}
+      {% if repo.stargazers_count %}<span class="repo-stars" title="Stars"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>{{ repo.stargazers_count|number_humanize }}</span>{% endif %}
+    </div>
+
+    <div class="repo-side">
+      {{ caller(repo) if caller }}
+      <a href="{{ url_for('repo_information.details', full_name=repo.full_name) }}" class="repo-analytics"
+         title="Activity rank in the last 12 checks" aria-label="Analytics of {{ repo.full_name }}">
+        {{ trend_line(trend)|trim or 'Analytics' }}
+      </a>
+    </div>
+  </li>
 {%- endmacro %}

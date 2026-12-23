@@ -1,16 +1,236 @@
 (function () {
   'use strict';
 
-  function executeScripts(container) {
-    var scripts = container.querySelectorAll('script');
-    scripts.forEach(function (oldScript) {
-      var newScript = document.createElement('script');
-      Array.from(oldScript.attributes).forEach(function (attr) {
-        newScript.setAttribute(attr.name, attr.value);
-      });
-      newScript.textContent = oldScript.textContent;
-      oldScript.parentNode.replaceChild(newScript, oldScript);
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  var narrow = window.matchMedia('(max-width: 768px)');
+
+  function saveRating(url, method) {
+    return fetch(url, {
+      method: method,
+      credentials: 'same-origin',
+      headers: { 'X-CSRFToken': csrfMeta ? csrfMeta.getAttribute('content') : '' }
+    }).then(function (res) {
+      if (!res.ok) {
+        throw new Error('HTTP ' + res.status);
+      }
     });
+  }
+
+  function showError(text) {
+    var old = document.querySelector('.toast');
+    if (old) {
+      old.remove();
+    }
+    var toast = document.createElement('div');
+    toast.className = 'alert-banner alert-danger toast';
+    toast.setAttribute('role', 'alert');
+    toast.textContent = text;
+    document.body.appendChild(toast);
+    setTimeout(function () { toast.remove(); }, 6000);
+  }
+
+  function ratingFailed() {
+    showError('The rating was not saved. Check your connection, or log in again.');
+  }
+
+  function initFilters(form) {
+    var panel = form.querySelector('.filter-panel');
+    var submit = form.querySelector('.filter-submit');
+    var pills = form.querySelectorAll('[data-filter]');
+    var byKeyboard = false;
+    var lastCount = 0;
+
+    // a group kept in the path is written there as __name__, the others go to the query string
+    function listUrl() {
+      var path = form.dataset.url;
+      var params = new URLSearchParams();
+      new FormData(form).forEach(function (value, name) {
+        if (path.includes('__' + name + '__')) {
+          path = path.replace('__' + name + '__', value);
+        } else if (value.trim()) {
+          params.append(name, value.trim());
+        }
+      });
+      return path + (params.toString() ? '?' + params : '');
+    }
+
+    function close() {
+      panel.classList.remove('open');
+      document.body.classList.remove('has-sheet');
+      form.querySelectorAll('.filter-group.open').forEach(function (group) {
+        group.classList.remove('open');
+      });
+      pills.forEach(function (pill) { pill.setAttribute('aria-expanded', 'false'); });
+    }
+
+    function refreshCount() {
+      var current = ++lastCount;
+      submit.textContent = 'Counting…';
+      fetch(listUrl(), { credentials: 'same-origin' })
+        .then(function (res) { return res.ok ? res.text() : Promise.reject(); })
+        .then(function (html) {
+          return new DOMParser().parseFromString(html, 'text/html')
+            .querySelector('form.filter-bar').dataset.found;
+        })
+        .then(function (found) {
+          return 'Show ' + found + (found === '1' ? ' repository' : ' repositories');
+        }, function () { return 'Show repositories'; })
+        .then(function (text) {
+          if (current === lastCount) {
+            submit.textContent = text;
+          }
+        });
+    }
+
+    pills.forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        var group = document.getElementById(pill.getAttribute('aria-controls'));
+        var wasOpen = group.classList.contains('open');
+        close();
+        if (wasOpen) {
+          return;
+        }
+        pill.setAttribute('aria-expanded', 'true');
+        panel.classList.add('open');
+        group.classList.add('open');
+        if (narrow.matches) {
+          document.body.classList.add('has-sheet');
+          group.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        group.style.top = pill.offsetTop + pill.offsetHeight + 6 + 'px';
+        group.style.left = Math.min(pill.offsetLeft, form.clientWidth - group.offsetWidth) + 'px';
+        (group.querySelector('.filter-find') || group.querySelector('input:checked')).focus();
+      });
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      window.location.assign(listUrl());
+    });
+
+    // arrow keys also change a radio: apply it with Enter then, not on every step
+    panel.addEventListener('keydown', function (e) { byKeyboard = e.key.startsWith('Arrow'); });
+    panel.addEventListener('pointerdown', function () { byKeyboard = false; });
+    panel.addEventListener('change', function (e) {
+      if (e.target.type !== 'radio') {
+        return;
+      }
+      if (narrow.matches) {
+        refreshCount();
+      } else if (!byKeyboard) {
+        window.location.assign(listUrl());
+      }
+    });
+
+    form.querySelectorAll('.filter-find').forEach(function (input) {
+      var options = Array.from(input.parentElement.querySelectorAll('.filter-option'));
+      input.addEventListener('input', function () {
+        var text = input.value.trim().toLowerCase();
+        options.forEach(function (option) {
+          option.hidden = !option.querySelector('input').value.toLowerCase().includes(text);
+        });
+      });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var first = options.find(function (option) { return !option.hidden; });
+          if (first && input.value.trim()) {
+            first.click();
+          }
+        }
+      });
+    });
+
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-filter-close]') || !e.target.closest('.filter-group, .filter-panel, [data-filter]')) {
+        close();
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        var opened = form.querySelector('[data-filter][aria-expanded="true"]');
+        close();
+        if (opened) {
+          opened.focus();
+        }
+      }
+    });
+  }
+
+  function initRating(root) {
+    var cards = Array.from(root.querySelectorAll('.rate-card'));
+    var undo = root.querySelector('[data-rate-undo]');
+    var actions = root.querySelector('.rate-actions');
+    var next = root.querySelector('[data-rate-next]');
+    var labels = { like: 'Liked', neutral: 'Not sure about', dislike: 'Not for me:' };
+    var given = [];
+    var saving = false;
+
+    function render() {
+      var index = given.length;
+      cards.forEach(function (card, i) { card.hidden = i !== index; });
+      root.querySelector('[data-rate-end]').hidden = index < cards.length;
+      actions.hidden = index >= cards.length;
+      root.querySelector('progress').value = index;
+      root.querySelector('[data-rate-done]').textContent = index;
+      var names = cards.slice(index + 1, index + 4).map(function (card) { return card.dataset.name; });
+      next.textContent = names.length ? 'Up next: ' + names.join(', ') : '';
+      undo.hidden = !index;
+      if (index) {
+        undo.querySelector('span').textContent =
+          'Undo “' + labels[given[index - 1]] + ' ' + cards[index - 1].dataset.name + '”';
+      }
+    }
+
+    function save(url, method, apply) {
+      if (saving) {
+        return;
+      }
+      saving = true;
+      saveRating(url, method)
+        .then(function () { apply(); render(); }, ratingFailed)
+        .then(function () { saving = false; });
+    }
+
+    function rate(attitude) {
+      var card = cards[given.length];
+      if (card) {
+        save(card.dataset.url + '/' + attitude, 'POST', function () { given.push(attitude); });
+      }
+    }
+
+    function undoLast() {
+      if (given.length) {
+        save(cards[given.length - 1].dataset.url, 'DELETE', function () { given.pop(); });
+      }
+    }
+
+    actions.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-rate]');
+      if (btn) {
+        rate(btn.dataset.rate);
+      }
+    });
+    undo.addEventListener('click', undoLast);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest('input, select, textarea') ||
+          document.querySelector('.modal-backdrop.open, .filter-panel.open')) {
+        return;
+      }
+      var attitude = { ArrowLeft: 'dislike', ArrowDown: 'neutral', ArrowRight: 'like' }[e.key];
+      var link = root.querySelector('.rate-card:not([hidden]) [data-key="' + CSS.escape(e.key.toLowerCase()) + '"]');
+      if (attitude && given.length < cards.length) {
+        e.preventDefault();
+        rate(attitude);
+      } else if (e.key.toLowerCase() === 'z') {
+        undoLast();
+      } else if (link) {
+        link.click();
+      }
+    });
+    render();
   }
 
   function openModal(modalId) {
@@ -48,20 +268,8 @@
         try {
           localStorage.setItem('gmw-theme', next);
         } catch (e) {}
-        if (typeof window.__gmwRenderActiveChart === 'function') {
-          window.__gmwRenderActiveChart();
-        }
       });
     }
-
-    window.addEventListener('resize', function () {
-      if (typeof window.__gmwRenderActiveChart === 'function') {
-        var openDetailsModal = document.querySelector('#repoDetailsModal.open');
-        if (openDetailsModal) {
-          window.__gmwRenderActiveChart();
-        }
-      }
-    });
 
     var userDropdown = document.querySelector('.user-dropdown');
     if (userDropdown) {
@@ -77,68 +285,25 @@
       });
     }
 
-    var formFilter = document.querySelector('form.repository-filter');
-    if (formFilter) {
-      formFilter.querySelectorAll('select, input[type="checkbox"]').forEach(function (input) {
-        input.addEventListener('change', function () {
-          formFilter.submit();
-        });
+    var account = document.getElementById('account');
+    var accountBtn = document.querySelector('.nav-account');
+    document.addEventListener('click', function (e) {
+      var open = accountBtn.contains(e.target) ? !account.classList.contains('open') :
+        account.classList.contains('open') && account.contains(e.target) && !e.target.closest('[data-modal-open]');
+      account.classList.toggle('open', open);
+      accountBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('form.filter-bar').forEach(initFilters);
+    document.querySelectorAll('#rate').forEach(initRating);
+
+    document.querySelectorAll('[data-copy-link]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        navigator.clipboard.writeText(window.location.origin + window.location.pathname).then(function () {
+          btn.querySelector('span').textContent = 'Copied';
+        }, function () { showError('The link could not be copied.'); });
       });
-
-      var radios = formFilter.querySelectorAll('input[type="radio"]');
-      radios.forEach(function (radio) {
-        radio.__wasChecked = radio.checked;
-        radio.addEventListener('click', function () {
-          if (radio.__wasChecked) {
-            radio.checked = false;
-            radio.__wasChecked = false;
-          } else {
-            radios.forEach(function (other) {
-              other.__wasChecked = (other === radio);
-            });
-          }
-          formFilter.submit();
-        });
-      });
-
-      var clearSearchBtn = formFilter.querySelector('[data-clear-search]');
-      if (clearSearchBtn) {
-        clearSearchBtn.addEventListener('click', function () {
-          var termInput = formFilter.querySelector('input[name="term"]');
-          if (termInput) {
-            termInput.value = '';
-            formFilter.submit();
-          }
-        });
-      }
-
-      var resetBtn = formFilter.querySelector('[data-reset-filters]');
-      if (resetBtn) {
-        resetBtn.addEventListener('click', function () {
-          var langSelect = formFilter.querySelector('select[name="lang"]');
-          if (langSelect) {
-            langSelect.value = 'All';
-          }
-          formFilter.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(function (el) {
-            el.checked = false;
-          });
-          formFilter.submit();
-        });
-      }
-
-      var filterToggleBtns = document.querySelectorAll('.filter-toggle-btn[data-section]');
-      filterToggleBtns.forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.preventDefault();
-          var section = formFilter.querySelector('.' + btn.getAttribute('data-section'));
-          if (section) {
-            var hidden = section.classList.toggle('hide');
-            btn.classList.toggle('active', !hidden);
-            btn.setAttribute('aria-expanded', !hidden ? 'true' : 'false');
-          }
-        });
-      });
-    }
+    });
 
     document.querySelectorAll('a.attitude').forEach(function (link) {
       link.addEventListener('click', function (e) {
@@ -146,24 +311,14 @@
         if (!link.classList.contains('secondary')) {
           return;
         }
-        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-        fetch(link.getAttribute('href'), {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'X-CSRFToken': csrfMeta ? csrfMeta.getAttribute('content') : '' }
-        })
-          .then(function (res) {
-            if (!res.ok) {
-              return;
-            }
-            var parent = link.parentElement;
-            parent.querySelectorAll('a.attitude').forEach(function (sib) {
-              sib.classList.remove('active-like', 'active-neutral', 'active-dislike');
-              sib.classList.add('secondary');
-            });
-            link.classList.remove('secondary');
-            link.classList.add(link.getAttribute('data-active-class'));
+        saveRating(link.getAttribute('href'), 'POST').then(function () {
+          link.parentElement.querySelectorAll('a.attitude').forEach(function (sib) {
+            sib.classList.remove('active-like', 'active-neutral', 'active-dislike');
+            sib.classList.add('secondary');
           });
+          link.classList.remove('secondary');
+          link.classList.add(link.getAttribute('data-active-class'));
+        }, ratingFailed);
       });
     });
 
@@ -175,52 +330,6 @@
           userDropdown.querySelector('.user-menu-trigger').setAttribute('aria-expanded', 'false');
         }
         openModal(btn.getAttribute('data-modal-open'));
-      });
-    });
-
-    document.querySelectorAll('[data-ajax-modal]').forEach(function (link) {
-      link.addEventListener('click', function (e) {
-        e.preventDefault();
-        var modalId = link.getAttribute('data-ajax-modal');
-        var modal = document.getElementById(modalId);
-        var content = document.getElementById(modalId + 'Content') || modal;
-        if (!modal || !content) {
-          return;
-        }
-        content.innerHTML =
-          '<div class="modal-header">' +
-          '<h3 class="modal-title">Repository Analytics</h3>' +
-          '<button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>' +
-          '</div>' +
-          '<div class="modal-body modal-loading">' +
-          '<span class="loading-spinner" aria-hidden="true"></span>' +
-          '<span>Loading repository details&hellip;</span>' +
-          '</div>';
-        openModal(modalId);
-        fetch(link.getAttribute('href'), { credentials: 'same-origin' })
-          .then(function (res) {
-            if (!res.ok) {
-              throw new Error('Failed to load');
-            }
-            return res.text();
-          })
-          .then(function (html) {
-            content.innerHTML = html;
-            executeScripts(content);
-          })
-          .catch(function () {
-            content.innerHTML =
-              '<div class="modal-header">' +
-              '<h3 class="modal-title">Repository Analytics</h3>' +
-              '<button type="button" class="modal-close" data-modal-close aria-label="Close">&times;</button>' +
-              '</div>' +
-              '<div class="modal-body">' +
-              '<div class="empty-state">' +
-              '<p>Could not load repository details.</p>' +
-              '<span class="empty-state-sub">Please check your connection and try again.</span>' +
-              '</div>' +
-              '</div>';
-          });
       });
     });
 

@@ -20,11 +20,13 @@ class Config:
 
     # SQLAlchemy
     SQLALCHEMY_ECHO = False
-    SQLALCHEMY_POOL_RECYCLE = 3600
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # CSRF: the token lives as long as the session, otherwise tabs older than an hour can't post
+    WTF_CSRF_TIME_LIMIT = None
+
     # Oauth
-    GITHUB_AUTH = (None, None)
+    GITHUB_AUTH = None
     GITHUB_OAUTH = {}
 
 
@@ -47,5 +49,6 @@ class ConfigProduction(Config):
     ENVIRONMENT = 'production'
 
     DEBUG = False
+    SEND_FILE_MAX_AGE_DEFAULT = 2592000  # 30 days, the assets are versioned with ?v=
     SESSION_COOKIE_SECURE = True
 

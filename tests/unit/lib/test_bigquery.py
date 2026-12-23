@@ -87,21 +87,12 @@ class LibBigQueryResultTestCase(TestCase):
 
 
 class LibBigQueryQueriesTestCase(TestCase):
-    def test_stars_by_repo_monthly(self):
-        query = queries.stars_by_repo_monthly(7, datetime(2026, 1, 1), datetime(2026, 4, 1))
-        self.assertIn('FROM `githubarchive.month.*`', query)
-        self.assertIn("_TABLE_SUFFIX BETWEEN '202601' AND '202604'", query)
-        self.assertIn('repo.id = 7', query)
+    def test_most_starred_range(self):
+        query = queries.most_starred_range(datetime(2026, 5, 11), datetime(2026, 5, 17))
+        self.assertIn("_TABLE_SUFFIX BETWEEN '0260511' AND '0260517'", query)
         self.assertIn(queries.SCORE, query)
-
-    def test_most_starred_queries(self):
-        day = queries.most_starred_day(datetime(2026, 5, 14))
-        self.assertIn('FROM `githubarchive.day.20260514`', day)
-        rng = queries.most_starred_range(datetime(2026, 5, 11), datetime(2026, 5, 17))
-        self.assertIn("_TABLE_SUFFIX BETWEEN '0260511' AND '0260517'", rng)
-        for query in (day, rng):
-            self.assertIn(queries.SCORE, query)
-            self.assertIn('LIMIT 50', query)
+        self.assertIn('LIMIT 50', query)
+        self.assertNotIn('repo.name', query)  # a rename must not split the score
 
 
 class LibBigQueryJobTestCase(TestCase):
@@ -130,4 +121,3 @@ class LibBigQueryJobTestCase(TestCase):
         body = kwargs['body']
         self.assertIn('jobId', body['jobReference'])
         self.assertNotIn('job_id', body['jobReference'])
-

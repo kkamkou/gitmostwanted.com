@@ -1,9 +1,12 @@
 from datetime import datetime
 
 from flask import abort, Blueprint, flash, g, redirect, render_template, request, url_for
+from sqlalchemy.exc import IntegrityError
 
 from gitmostwanted.app import app, db, log
+from gitmostwanted.lib import worth
 from gitmostwanted.lib.awesome import is_awesome_list
+from gitmostwanted.lib.chart import timeline
 from gitmostwanted.lib.github import api
 from gitmostwanted.lib.regex import RepoFullName
 from gitmostwanted.lib.url import is_same_host
@@ -13,14 +16,34 @@ repo_information = Blueprint('repo_information', __name__)
 
 
 @repo_information.route('/repository/details/<int:repo_id>')
-def details(repo_id):
-    repo = db.session.get(Repo, repo_id)
+def details_by_id(repo_id):
+    repo = db.get_or_404(Repo, repo_id)
+    return redirect(url_for('repo_information.details', full_name=repo.full_name), 301)
+
+
+@repo_information.route('/repository/<path:full_name>')
+def details(full_name):
+    repo = Repo.get_one_by_full_name(full_name)
     if not repo:
         return abort(404)
 
-    means = RepoMean.query.filter(RepoMean.repo_id == repo_id)
+    means = RepoMean.query.filter(RepoMean.repo_id == repo.id).order_by(RepoMean.created_at).all()
+    ranks = [m.percentile for m in means]
+    steps = [
+        (m.created_at, m.percentile, worth.worth_step(ranks[:i + 1])) for i, m in enumerate(means)
+    ][-worth.BASELINE:]
 
-    return render_template('repository/details.html', entry=repo, means=means)
+    is_raw = request.args.get('chart') == 'raw'
+    points = [
+        (m.created_at, v) for m in means
+        if (v := m.value if is_raw else m.percentile) is not None
+    ]
+
+    return render_template(
+        'repository/details.html', entry=repo, rule=worth, steps=steps, is_raw=is_raw,
+        chart=timeline(points, None if is_raw else 100) if len(points) > 1 else None,
+        similar=repo.similar() if repo.topics else []
+    )
 
 
 @repo_information.route('/repository', methods=['POST'])
@@ -87,5 +110,9 @@ def persist(info: dict) -> Repo:
         ]
     )
     db.session.add(repo)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:  # submitted twice at the same time
+        db.session.rollback()
+        raise ValueError('The repository is already in the database')
     return repo

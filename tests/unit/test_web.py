@@ -30,7 +30,7 @@ class WebTestCase(TestCase):
 
     def test_homepage(self):
         self.assertIn(
-            '<title>The most interesting repositories (solid) - GitHub Explore</title>',
+            '<title>The most interesting repositories (proven) - GitHub Explore</title>',
             self.app.get('/').data.decode('utf-8')
         )
 
@@ -38,18 +38,18 @@ class WebTestCase(TestCase):
         topic = 'python'
         repo_matched = Repo(
             id=101, full_name='org/matched', name='matched', html_url='https://example.com/1',
-            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=100,
+            created_at=datetime.now(), mature=True, worth=9, stargazers_count=100,
             topics=[RepoTopics(id=1, title=topic)]
         )
         repo_other = Repo(
             id=102, full_name='org/other', name='other', html_url='https://example.com/2',
-            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=200,
+            created_at=datetime.now(), mature=True, worth=9, stargazers_count=200,
             topics=[RepoTopics(id=2, title='golang')]
         )
         db.session.add_all([repo_matched, repo_other])
         db.session.commit()
 
-        details = self.app.get('/repository/details/101').data.decode('utf-8')
+        details = self.app.get('/repository/org/matched').data.decode('utf-8')
         self.assertIn('/topic/{}/'.format(topic), details)
 
         body = self.app.get('/topic/{}/'.format(topic)).data.decode('utf-8')
@@ -65,12 +65,12 @@ class WebTestCase(TestCase):
         velocity = 14.5
         passive = Repo(
             id=103, full_name='org/passive', name='passive', html_url='https://example.com/3',
-            created_at=datetime.now(), mature=True, worth_max=worth, worth=worth,
+            created_at=datetime.now(), mature=True, worth=worth,
             stargazers_count=5000, forks_count=10, subscribers_count=5
         )
         emerging = Repo(
             id=104, full_name='org/emerging', name='emerging', html_url='https://example.com/4',
-            created_at=datetime.now(), mature=True, worth_max=worth, worth=worth,
+            created_at=datetime.now(), mature=True, worth=worth,
             stargazers_count=300, forks_count=80, subscribers_count=40
         )
         mean = RepoMean(repo_id=emerging.id, value=velocity)
@@ -79,11 +79,10 @@ class WebTestCase(TestCase):
 
         wanted = self.app.get('/').data.decode('utf-8')
         self.assertLess(wanted.index(emerging.full_name), wanted.index(passive.full_name))
-        self.assertIn('+{}/d'.format(velocity), wanted)
-        self.assertIn('<span>{}</span>'.format(worth), wanted)
+        self.assertIn('activity {}'.format(velocity), wanted)
 
         momentum = self.app.get('/top/momentum/').data.decode('utf-8')
-        self.assertIn('The fastest growing repositories (solid)', momentum)
+        self.assertIn('The fastest growing repositories (proven)', momentum)
         self.assertLess(momentum.index(emerging.full_name), momentum.index(passive.full_name))
 
         db.session.delete(mean)
@@ -94,11 +93,11 @@ class WebTestCase(TestCase):
     def test_top_hides_retired_repositories(self):
         live = Repo(
             id=107, full_name='org/live', name='live', html_url='https://example.com/7',
-            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=100
+            created_at=datetime.now(), mature=True, worth=9, stargazers_count=100
         )
         retired = Repo(
             id=108, full_name='org/retired', name='retired', html_url='https://example.com/8',
-            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=100,
+            created_at=datetime.now(), mature=True, worth=9, stargazers_count=100,
             status='deleted'
         )
         db.session.add_all([live, retired])
@@ -120,12 +119,12 @@ class WebTestCase(TestCase):
     def test_top_hides_awesome_lists_by_default(self):
         project = Repo(
             id=105, full_name='org/project', name='project', html_url='https://example.com/5',
-            created_at=datetime.now(), mature=True, worth_max=9, worth=9, stargazers_count=100
+            created_at=datetime.now(), mature=True, worth=9, stargazers_count=100
         )
         listing = Repo(
             id=106, full_name='org/awesome-things', name='awesome-things', awesome=True,
             html_url='https://example.com/6', created_at=datetime.now(), mature=True,
-            worth_max=9, worth=9, stargazers_count=100
+            worth=9, stargazers_count=100
         )
         db.session.add_all([project, listing])
         db.session.commit()
@@ -139,7 +138,7 @@ class WebTestCase(TestCase):
         self.assertIn(project.full_name, body)
         self.assertIn(listing.full_name, body)
         self.assertIn('pill-awesome', body)
-        self.assertIn('awesome=1', body)  # sort and tier links keep the filter
+        self.assertIn('name="awesome" value="1" checked', body)  # sort and tier keep the filter
 
         self.assertNotIn(
             'name="awesome"', self.app.get('/trending/', follow_redirects=True).data.decode('utf-8')
@@ -176,8 +175,8 @@ class WebTestCase(TestCase):
             self.assertIsNone(url_next())
 
     def test_user_get_or_create_updates_username(self):
-        user = user_get_or_create(4242, None, 'old-name')
-        self.assertEqual(user_get_or_create(4242, None, 'new-name').id, user.id)
+        user = user_get_or_create(4242, 'old-name')
+        self.assertEqual(user_get_or_create(4242, 'new-name').id, user.id)
         self.assertEqual(db.session.get(User, user.id).username, 'new-name')
         db.session.delete(user)
         db.session.commit()
@@ -230,7 +229,7 @@ class WebTestCase(TestCase):
     def _authorized(self, client, scope, sync=False):
         token = {'access_token': 'tok', 'scope': scope}
         profile = mock.Mock(ok=True)
-        profile.json.return_value = {'id': 3001, 'email': None, 'login': 'octo'}
+        profile.json.return_value = {'id': 3001, 'login': 'octo'}
         with client.session_transaction() as sess:
             sess['sync_requested'] = sync
         with mock.patch.object(oauth.github, 'authorize_access_token', return_value=token), \
@@ -260,7 +259,9 @@ class WebTestCase(TestCase):
         with self.app as client:
             res, fake_task = self._authorized(client, 'public_repo,user:email', sync=True)
             user = User.query.filter_by(github_id=3001).one()
-            fake_task.delay.assert_called_once_with(user.id, 'tok')
+            user_id, token = fake_task.delay.call_args.args
+            self.assertEqual(user_id, user.id)
+            self.assertNotIn('tok', token)
             self.assertEqual(res.headers['Location'], '/octo')
             self.assertNotIn('sync_requested', flask.session)
             self.assertIn(
@@ -268,6 +269,42 @@ class WebTestCase(TestCase):
                 client.get('/octo').data.decode('utf-8')
             )
         self._cleanup_octo()
+
+    def test_authorized_cancelled(self):
+        res = self.app.get('/oauth/authorized?error=access_denied&state=x', follow_redirects=True)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn('GitHub login was not completed', res.data.decode('utf-8'))
+
+    def test_https_behind_proxy(self):
+        with mock.patch.object(oauth.github, 'authorize_redirect', return_value='') as fake:
+            self.app.get('/oauth/login', headers={'X-Forwarded-Proto': 'https'})
+        self.assertTrue(fake.call_args.kwargs['redirect_uri'].startswith('https://'))
+
+    def test_static_files_are_cached(self):
+        self.assertEqual(self.app.get('/').headers['Cache-Control'], 'no-cache')
+        with mock.patch.dict(app.config, SEND_FILE_MAX_AGE_DEFAULT=60):
+            res = self.app.get('/static/styles.css')
+        self.assertIn('max-age=60', res.headers['Cache-Control'])
+
+    def test_search(self):
+        for repo_id, name in ((301, 'facebook/react'), (302, 'golang/go'), (303, 'a_b/c')):
+            db.session.add(Repo(
+                id=repo_id, full_name=name, name='x', html_url='https://example.com',
+                created_at=datetime.now(), mature=True, worth=9
+            ))
+        db.session.commit()
+        for term, expected in (
+            ('facebook/react', {'facebook/react'}), ('go', {'golang/go'}), ('_', {'a_b/c'}),
+            ('#', set()), ('', {'facebook/react', 'golang/go', 'a_b/c'})
+        ):
+            body = self.app.get('/', query_string={'term': term}).data.decode('utf-8')
+            found = set(re.findall('title="([^" ]+/[^" ]+)" class="repo-link"', body))
+            self.assertEqual(found, expected, term)
+        Repo.query.delete()
+        db.session.commit()
+
+    def test_huge_page_is_not_found(self):
+        self.assertEqual(self.app.get('/top/wanted/solid/' + '9' * 20).status_code, 404)
 
     def test_authorized_sync_without_permissions(self):
         with self.app as client:
@@ -333,7 +370,7 @@ class WebTestCase(TestCase):
             self.assertNotIn('user_id', flask.session)
 
     def test_load_user_from_session(self):
-        user = User(github_id=999, username='testuser', email='test@example.com')
+        user = User(github_id=999, username='testuser')
         db.session.add(user)
         db.session.commit()
 
@@ -350,7 +387,7 @@ class WebTestCase(TestCase):
 
     @responses.activate
     def test_repository_add(self):
-        user = User(github_id=1001, username='submitter', email='sub@example.com')
+        user = User(github_id=1001, username='submitter')
         db.session.add(user)
         db.session.commit()
         prefix = 'a' * 30
@@ -418,7 +455,7 @@ class WebTestCase(TestCase):
 
     @responses.activate
     def test_repository_add_rejects_ineligible(self):
-        user = User(github_id=1002, username='validator', email='val@example.com')
+        user = User(github_id=1002, username='validator')
         db.session.add(user)
         db.session.commit()
         forked = 'org/forked-repo'

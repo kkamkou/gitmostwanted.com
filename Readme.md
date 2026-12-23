@@ -11,11 +11,12 @@ Advanced explore of github.com. Our goal is to highlight the most interesting re
 | Category / Badge             | Meaning                                                                                                                       |
 |:-----------------------------|:------------------------------------------------------------------------------------------------------------------------------|
 | **Wanted**                   | The default order of Top: by worth, then by activity relative to popularity (forks, watchers and recent activity per star).   |
-| **Rising** (`P` / Promising) | Repositories showing strong positive star growth trajectory and momentum based on BigQuery daily statistics.                  |
-| **Solid**                    | High-worth repositories that have achieved sustained credibility (`worth >= 6`).                                              |
-| **Hopeless** (`H`)           | Repositories with declining or stagnant star growth momentum.                                                                 |
-| **Mature** (`3m+`)           | Repositories with at least 3 monthly activity measurements. Only mature repositories are listed in Top.                       |
-| **List**                     | "Awesome" lists: curated collections of links rather than projects. Hidden in Top unless "Show awesome lists" is selected.    |
+| **Growing** (`promising`)    | Repositories with enough recent activity compared with the others. The "Momentum" filter.                                     |
+| **Proven** (`solid`)         | High-worth repositories that have achieved sustained credibility (`worth >= 6`). The "Track record" filter.                   |
+| **Up-and-coming** (`rising`) | Repositories above the default worth, but not proven yet (`worth` 4 or 5).                                                    |
+| **Cooling** (`hopeless`)     | Repositories in the bottom 11% by activity, or without any signal.                                                            |
+| **Mature** (3+ months)       | Repositories with at least 3 monthly activity measurements. Only mature repositories are listed in Top.                       |
+| **List**                     | "Awesome" lists: curated collections of links rather than projects. Hidden in Top unless "Awesome lists" are shown.           |
 
 **Worth** starts at 3, is capped at 10 and changes with every monthly activity measurement. A measurement is ranked against
 the repositories measured in the previous 60 days: the bottom 11% loses 1, falling 20+ points below the repository's own
@@ -31,9 +32,9 @@ If you would like to help the project, please consider these topics:
 
 ```bash
 # export PYTHONPATH="`pwd`:${PYTHONPATH}"
-# export GMW_APP_ENV=production
 cp instance.cfg.distr /path/to/instance.cfg
 export GMW_APP_SETTINGS=/path/to/instance.cfg
+export GMW_APP_ENV=development  # production is the default
 python gitmostwanted/web.py
 ```
 
@@ -41,9 +42,9 @@ python gitmostwanted/web.py
 
 ```bash
 export GMW_APP_ENV=testing
-pip install pytest pytest-pep8 responses
-py.test --pep8 gitmostwanted tests/unit
-# py.test --pep8 --cov . --cov-report annotate gitmostwanted tests/unit
+pip install -r requirements-dev.txt
+pytest
+# pytest --cov gitmostwanted
 ```
 
 ## Docker

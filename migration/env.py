@@ -3,8 +3,9 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 
-# models
+# models, a missing one makes --autogenerate drop its tables
 from gitmostwanted.models.report import *
+from gitmostwanted.models.user import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -15,7 +16,7 @@ config = context.config
 fileConfig(config.config_file_name)
 
 # Custom connection url
-config.set_main_option('sqlalchemy.url', app.config.get('SQLALCHEMY_DATABASE_URI'))
+config.set_main_option('sqlalchemy.url', app.config.get('SQLALCHEMY_DATABASE_URI').replace('%', '%%'))
 
 # add your model's MetaData object here
 # for 'autogenerate' support

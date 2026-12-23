@@ -25,13 +25,9 @@ beat_schedule = {
         'schedule': crontab(minute=30, hour=1),
         'args': [3]
     },
-#    'most-starred-day': {
-#        'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_day',
-#        'schedule': crontab(minute=0, hour=8)
-#    },
     'most-starred-week': {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_week',
-        'schedule': crontab(minute=0, hour=9, day_of_week=0)
+        'schedule': crontab(minute=0, hour=9, day_of_week=1)
     },
     'most-starred-month': {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_month',
@@ -56,11 +52,11 @@ beat_schedule = {
         'schedule': crontab(minute=30, hour=4),
         'args': [28, 7]  # num_days, chunk_size (weekly chunks)
     },
-    # the largest BigQuery consumer (one 28-day scan per repository), spread evenly over the week:
-    # 57 repositories daily is the former budget of 100 repositories on 4 days a week
+    # one 28-day BigQuery scan for all picked repositories, their number does not change the costs:
+    # 500 a day are 14000 in 28 days, as many as metadata-refresh keeps up to date
     'stars-mature': {
         'task': 'gitmostwanted.tasks.repo_stars.stars_mature',
         'schedule': crontab(minute=30, hour=3),
-        'args': [28, 57]  # num_days, num_repos
+        'args': [28, 500]  # num_days, num_repos
     }
 }

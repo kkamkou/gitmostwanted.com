@@ -1,6 +1,7 @@
 from datetime import datetime
 
 import arrow
+from sqlalchemy.exc import DataError
 
 from gitmostwanted.app import app, db, celery
 from gitmostwanted.lib.bigquery import queries
@@ -11,13 +12,8 @@ from gitmostwanted.models.repo import Repo
 from gitmostwanted.services import bigquery
 
 
-@celery.task()
-def most_starred_day():
-    most_starred_sync('ReportAllDaily', queries.most_starred_day(arrow.utcnow().shift(days=-1)))
-
-
-def most_starred_by_span(model_name: str, span_name: str, anchor: arrow.Arrow = None):
-    rng = (anchor or arrow.utcnow().shift(days=-1)).span(span_name)
+def most_starred_by_span(model_name: str, span_name: str, anchor: arrow.Arrow):
+    rng = anchor.span(span_name)
     most_starred_sync(model_name, queries.most_starred_range(rng[0], rng[1]))
 
 
@@ -28,7 +24,7 @@ def previous_span(span_name: str) -> arrow.Arrow:
 
 @celery.task()
 def most_starred_week():
-    most_starred_by_span('ReportAllWeekly', 'week')
+    most_starred_by_span('ReportAllWeekly', 'week', previous_span('week'))
 
 
 @celery.task()
@@ -50,38 +46,52 @@ def most_starred_sync(model_name: str, query: str):
     app.logger.info('Importing repos of %s (query: %s)', model_name, query)
 
     model = getattr(report, model_name)
-    service = bigquery.instance(app)
+    job = Job(bigquery.instance(app), query)
+    job.execute()
+
+    rows = []
+    for repo_id, cnt in results_of(job):
+        info, code = repo_info_by_id(repo_id)
+        if code in (401, 429):
+            raise RuntimeError('GitHub API is not accessible (code={})'.format(code))
+        if info:
+            rows.append((info, cnt))
+    if not rows:
+        raise RuntimeError('Nothing to import, the former {} is kept'.format(model_name))
 
     db.session.query(model).delete()
 
-    job = Job(service, query)
-    job.execute()
-
-    for row in results_of(job):
-        info, code = repo_info_by_id(row[0])
-        if not info:
-            continue
-
-        db.session.merge(
-            model(
-                id=row[0],
-                cnt_watch=row[2],
-                repo=Repo(
-                    id=info['id'],
-                    created_at=datetime.strptime(info['created_at'], '%Y-%m-%dT%H:%M:%SZ'),
-                    description=info['description'],
-                    full_name=info['full_name'],
-                    homepage=info['homepage'],
-                    html_url=info['html_url'],
-                    language=info['language'],
-                    name=info['name']
-                )
-            )
-        )
-
-        app.logger.info(
-            'Repository {0}({1}) has a new number of watchers {2}'
-            .format(row[0], info['full_name'], row[2])
-        )
+    for info, cnt in rows:
+        try:
+            with db.session.begin_nested():
+                import_repo(model, info, cnt)
+        except DataError as e:
+            app.logger.error('Repository %s cannot be imported: %s', info['full_name'], e.orig)
 
     db.session.commit()
+
+
+def import_repo(model, info: dict, cnt: int):
+    entry = db.session.merge(
+        model(
+            id=info['id'],
+            cnt_watch=cnt,
+            repo=Repo(
+                id=info['id'],
+                created_at=datetime.strptime(info['created_at'], '%Y-%m-%dT%H:%M:%SZ'),
+                description=info['description'],
+                full_name=info['full_name'],
+                homepage=info['homepage'],
+                html_url=info['html_url'],
+                language=info['language'],
+                name=info['name']
+            )
+        )
+    )
+    if entry.repo.status == 'deleted':  # retired before, but active again
+        entry.repo.status = 'new'
+        entry.repo.worth = app.config['REPOSITORY_WORTH_DEFAULT']
+
+    app.logger.info(
+        'Repository %s(%s) has a new activity score %s', info['id'], info['full_name'], cnt
+    )

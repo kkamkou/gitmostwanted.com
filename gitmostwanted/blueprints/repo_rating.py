@@ -1,4 +1,5 @@
 from flask import Blueprint, g, render_template, request
+from sqlalchemy.orm import selectinload
 from sqlalchemy.sql import func
 
 from gitmostwanted.app import app, db
@@ -10,15 +11,15 @@ repo_rating = Blueprint('repo_rating', __name__)
 
 @repo_rating.route('/', defaults={'page': 1, 'sort_by': 'wanted', 'filter_worth_by': 'solid'})
 @repo_rating.route('/top/<sort_by>/', defaults={'page': 1, 'filter_worth_by': 'solid'})
-@repo_rating.route('/top/<sort_by>/<filter_worth_by>/<int:page>', defaults={'page': 1})
-@repo_rating.route('/top/<sort_by>/<filter_worth_by>/<int:page>')
+@repo_rating.route('/top/<sort_by>/<filter_worth_by>/<int(max=1000000):page>', defaults={'page': 1})
+@repo_rating.route('/top/<sort_by>/<filter_worth_by>/<int(max=1000000):page>')
 @repo_rating.route(
     '/topic/<topic>/', defaults={'page': 1, 'sort_by': 'wanted', 'filter_worth_by': 'solid'}
 )
-@repo_rating.route('/topic/<topic>/<sort_by>/<filter_worth_by>/<int:page>')
+@repo_rating.route('/topic/<topic>/<sort_by>/<filter_worth_by>/<int(max=1000000):page>')
 def top(page, sort_by, filter_worth_by, topic=None):
     # retired repositories keep their historical worth; they must not fill the ranking
-    query = Repo.filter_by_args(Repo.query, request.args)\
+    query = Repo.query\
         .filter(Repo.mature.is_(True))\
         .filter(Repo.status != 'deleted')
     velocity = func.coalesce(
@@ -40,6 +41,9 @@ def top(page, sort_by, filter_worth_by, topic=None):
         'stars': [Repo.stargazers_count.desc()]
     }
 
+    if sort_by not in sorts:
+        sort_by = 'wanted'
+
     if filter_worth_by not in ('rising', 'solid'):
         filter_worth_by = 'solid'
 
@@ -56,8 +60,12 @@ def top(page, sort_by, filter_worth_by, topic=None):
     if not request.args.get('awesome'):
         query = query.filter(Repo.awesome.is_(False))
 
-    for f in [sort for sort in (sorts['wanted'] if sort_by not in sorts else sorts[sort_by])]:
-        query = query.order_by(f)
+    total = query.count()
+    query = Repo.filter_by_args(query, request.args)
+    languages = Repo.language_counts(query)
+    query = Repo.filter_by_language(query, request.args).options(selectinload(Repo.topics))
+
+    query = query.order_by(*sorts[sort_by])
 
     if not g.user:
         query = query.add_columns(db.null())
@@ -71,6 +79,7 @@ def top(page, sort_by, filter_worth_by, topic=None):
         return top(entries.pages, sort_by, filter_worth_by, topic=topic)
 
     return render_template(
-        'repository/top.html', languages=Repo.language_distinct(),
-        repos=entries, page=page, sort_by=sort_by, filter_worth_by=filter_worth_by, topic=topic
+        'repository/top.html', languages=languages, total=total,
+        trends=RepoMean.trends([repo.id for repo, *_ in entries.items]),
+        repos=entries, sort_by=sort_by, filter_worth_by=filter_worth_by, topic=topic
     )

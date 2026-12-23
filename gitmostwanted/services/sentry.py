@@ -24,6 +24,7 @@ def register(app: Flask):
             **{
                 'environment': app.config['ENVIRONMENT'],
                 'debug': app.config['DEBUG'],
+                'data_collection': {'stack_frame_variables': False},  # they contain GitHub tokens
                 **conf.get('configuration', {})
             }
         )

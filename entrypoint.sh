@@ -2,6 +2,8 @@
 
 set -e
 
+export GMW_APP_ENV="${GMW_APP_ENV:-production}"  # the same default as in gitmostwanted/app.py
+
 python - <<'EOF'
 import sys, time
 from sqlalchemy import create_engine
@@ -26,7 +28,7 @@ case "$1" in
         if [ "${GMW_APP_ENV}" = "production" ]; then
             exec gunicorn --workers 4 --bind 0.0.0.0:5000 --access-logfile - gitmostwanted.web:app
         else
-            python -m gitmostwanted.web
+            exec python -m gitmostwanted.web
         fi
         ;;
 
@@ -37,7 +39,7 @@ case "$1" in
         DIR_DATA=`[ -w "/data" ] && echo "/data" || echo "/tmp"`
         echo "Data folder: ${DIR_DATA}"
 
-        celery --app=gitmostwanted.app.celery worker --beat \
+        exec celery --app=gitmostwanted.app.celery worker --beat \
             --events --loglevel=INFO --pidfile=/tmp/celery.pid \
             --schedule="${DIR_DATA}/celerybeat-schedule" --logfile="${DIR_DATA}/celery.log"
         ;;

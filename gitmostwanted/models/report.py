@@ -20,10 +20,6 @@ class ReportBase(db.Model):
     cnt_watch = db.Column(db.Integer, nullable=False)
 
 
-class ReportAllDaily(ReportBase):
-    __tablename__ = 'report_all_daily'
-
-
 class ReportAllWeekly(ReportBase):
     __tablename__ = 'report_all_weekly'
 

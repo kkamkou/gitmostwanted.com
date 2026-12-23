@@ -52,7 +52,7 @@ def status_detect(num_days, chunk_size):
         )
 
         db.session.merge(
-            RepoMean(repo=repo, value=val, percentile=rank, created_at=date.today())
+            RepoMean(repo_id=repo.id, value=val, percentile=rank, created_at=date.today())
         )
         db.session.commit()
 

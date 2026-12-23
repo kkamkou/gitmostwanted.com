@@ -9,120 +9,72 @@
 {% endif %}
 
 {% if filter_worth_by == 'solid' %}
-  {% set page_title = '{} ({})'.format(page_title, 'solid') %}
+  {% set page_title = '{} ({})'.format(page_title, 'proven') %}
 {% elif filter_worth_by == 'rising' %}
-  {% set page_title = '{} ({})'.format(page_title, 'rising') %}
+  {% set page_title = '{} ({})'.format(page_title, 'up-and-coming') %}
 {% endif %}
 
-{% from "macros/attitude.html" import user_attitude %}
+{% from "macros/filter.html" import filter_bar %}
 {% from "macros/navigation.html" import pagination %}
-{% from "macros/repository.html" import repository, repository_filter %}
+{% from "macros/repository.html" import repository %}
 
 {% block body %}
   <section class="page-section" id="gh-entries">
     <div class="page-intro">
-      <div>
-        <h1 class="page-heading">Top Repositories</h1>
-        <p class="page-subheading">{{ page_title }}</p>
-      </div>
-      {% if repos.total %}
-        <div class="page-counter">
-          <span class="badge badge-mono">{{ repos.total }} {{ 'repository' if repos.total == 1 else 'repositories' }}</span>
-        </div>
-      {% endif %}
+      <h1 class="page-heading">Top Repositories</h1>
+      <p class="page-subheading">{{ page_title }}</p>
     </div>
 
-    {% set f_lang = request.args.get('lang') if request.args.get('lang') != 'All' else None %}
-    {% set f_status = request.args.get('status') %}
-    {% set f_mature = request.args.get('mature') %}
-    {% set f_term = request.args.get('term') or None %}
-    {% set f_awesome = request.args.get('awesome') or None %}
-    {% set has_any_filter = True if (f_lang or f_status or f_mature or f_term or topic) else False %}
+    {% set f_args = {} %}
+    {% for key in ['lang', 'status', 'term', 'awesome'] if request.args.get(key) %}
+      {% do f_args.update({key: request.args.get(key)}) %}
+    {% endfor %}
+    {% set clean_url = url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by=filter_worth_by) %}
 
-    {% call repository_filter(languages, show_awesome=True) %}
-      <div class="subnav-cluster">
-        <div class="segmented-control" role="tablist" aria-label="Sort repositories">
-          <a class="seg-item {{ 'active' if sort_by == 'wanted' }}"
-             href="{{ url_for('repo_rating.top', sort_by='wanted', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
-            Wanted
-          </a>
-          <a class="seg-item {{ 'active' if sort_by == 'momentum' }}"
-             href="{{ url_for('repo_rating.top', sort_by='momentum', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
-            Momentum
-          </a>
-          <a class="seg-item {{ 'active' if sort_by == 'stars' }}"
-             href="{{ url_for('repo_rating.top', sort_by='stars', page=1, filter_worth_by=filter_worth_by, topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
-            Stars
-          </a>
-        </div>
-
-        <div class="segmented-control segmented-subtle" role="tablist" aria-label="Filter by worth tier">
-          <a class="seg-item {{ 'active' if filter_worth_by == 'solid' }}"
-             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by='solid', topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
-            Solid
-          </a>
-          <a class="seg-item {{ 'active' if filter_worth_by == 'rising' }}"
-             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by='rising', topic=topic, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}">
-            Rising
-          </a>
-        </div>
-
-        {% if topic %}
-          <a class="topic-active-chip"
-             href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by=filter_worth_by, lang=f_lang, status=f_status, mature=f_mature, term=f_term, awesome=f_awesome) }}"
-             title="Clear topic filter">
-            <span>#{{ topic }}</span>
-            <span class="chip-close">&times;</span>
-          </a>
-        {% endif %}
-      </div>
+    {% call filter_bar(
+      url_for('repo_rating.top', sort_by='__sort_by__', filter_worth_by='__filter_worth_by__', page=1, topic=topic),
+      repos.total, total, languages, [
+        ('filter_worth_by', 'Track record', filter_worth_by, [
+          ('solid', 'Proven', 'worth %d to %d'|format(config.REPOSITORY_WORTH_SOLID, config.REPOSITORY_WORTH_MAX)),
+          ('rising', 'Up-and-coming', 'worth %d to %d'|format(config.REPOSITORY_WORTH_DEFAULT + 1, config.REPOSITORY_WORTH_SOLID - 1))
+        ]),
+        ('awesome', 'Awesome lists', '1' if request.args.get('awesome') else '', [('', 'Hidden', ''), ('1', 'Shown', '')]),
+        ('sort_by', 'Sort', sort_by if sort_by in ('momentum', 'stars') else 'wanted', [
+          ('wanted', 'Wanted', 'worth, then activity per star'), ('momentum', 'Activity', 'last measurement'), ('stars', 'Stars', '')
+        ])
+      ]
+    ) %}
+      {% if topic %}
+        <a class="filter-chip" href="{{ clean_url }}{{ '?' ~ f_args|urlencode if f_args }}" title="Clear topic filter">#{{ topic }} <span aria-hidden="true">&times;</span></a>
+      {% endif %}
     {% endcall %}
 
     {% if repos.items %}
       <ul class="repo-grid">
         {% for (repo, attitude, velocity) in repos.items %}
-          {% call(repo) repository(repo) %}
-            <div class="stat-group">
-              {% if velocity and velocity >= 1 %}
-                <span class="delta-badge" title="28-day activity velocity ({{ velocity|round(1) }} score/day)">
-                  +{{ velocity|round(1) }}/d
-                </span>
-              {% endif %}
-              <a href="{{ url_for('repo_information.details', repo_id=repo.id) }}"
-                 class="stat-btn" title="View popularity analytics"
-                 data-ajax-modal="repoDetailsModal">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                <span>{{ repo.stargazers_count|number_humanize }}</span>
-                <svg class="stat-chart-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-              </a>
-            </div>
-            {% if g.user %}
-              {{ user_attitude(repo.id, attitude) }}
+          {% call(repo) repository(repo, attitude, trends.get(repo.id), (repos.page - 1) * repos.per_page + loop.index) %}
+            {% if velocity and velocity >= 0.1 %}
+              <span class="repo-activity" title="Activity score of the last measurement">activity {{ velocity|round(1) }}</span>
             {% endif %}
           {% endcall %}
         {% endfor %}
       </ul>
     {% else %}
       <div class="empty-state">
-        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         <p>No entries found</p>
-        {% if has_any_filter %}
+        {% if f_args or topic %}
           <span class="empty-state-sub">No repositories matched the current search or filter criteria.</span>
-          <a href="{{ url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by=filter_worth_by) }}" class="btn btn-ghost btn-sm">Clear all filters</a>
+          <a href="{{ clean_url }}" class="btn btn-ghost btn-sm">Clear all filters</a>
         {% endif %}
       </div>
     {% endif %}
   </section>
 
-  <div id="repoDetailsModal" class="modal-backdrop" aria-labelledby="repoDetailsModalTitle" aria-hidden="true" role="dialog">
-    <div class="modal-dialog modal-lg" id="repoDetailsModalContent"></div>
-  </div>
-
   {{
     pagination(
       repos, lang=request.args.get('lang'), status=request.args.get('status'),
-      mature=request.args.get('mature'), term=request.args.get('term'),
-      awesome=request.args.get('awesome')
+      term=request.args.get('term'), awesome=request.args.get('awesome')
     ) if repos.pages
   }}
 {% endblock %}

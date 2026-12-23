@@ -20,7 +20,7 @@ def fetch(uri: str, method: str = 'get', token: str = None):
         auth = None
 
     try:
-        result = getattr(requests, method.lower())(uri, auth=auth, headers=headers, timeout=30)
+        result = getattr(requests, method.lower())(uri, auth=auth, headers=headers, timeout=10)
     except requests.RequestException as e:
         app.logger.info("Request to {} is failed ({}): {}".format(uri, method, str(e)))
         return None, 0
@@ -33,8 +33,12 @@ def fetch(uri: str, method: str = 'get', token: str = None):
             "Request to {} is failed ({}, {}): {}\n{}\n"
             .format(result.url, method, str(e), result.status_code, result.text)
         )
-        if result.status_code == 403 and result.headers.get('X-RateLimit-Remaining') == '0':
-            return None, 429
+        if result.status_code == 403:
+            if result.headers.get('X-RateLimit-Remaining') == '0' or \
+                    'Retry-After' in result.headers or 'rate limit' in result.text.lower():
+                return None, 429
+            if 'access blocked' in result.text.lower():  # taken down by GitHub
+                return None, 451
 
     return json, result.status_code
 
@@ -62,7 +66,3 @@ def user_starred(token: str = None):
 
 def user_starred_star(full_name: str, token: str):
     return fetch('user/starred/{}'.format(full_name), method='PUT', token=token)
-
-
-def rate_limit():
-    return fetch('rate_limit')

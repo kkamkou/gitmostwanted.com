@@ -1,14 +1,16 @@
 from os import environ
 
 from flask import Flask
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from gitmostwanted.services import \
     celery_dtq as service_celery, csrf as service_csrf, db as service_db, log as service_log, \
     sentry as service_sentry
 
-env = environ.get('GMW_APP_ENV', 'development').capitalize()
+env = environ.get('GMW_APP_ENV', 'production').capitalize()
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app)  # https is terminated by traefik
 app.config.from_object('gitmostwanted.config.Config' + env)
 app.config.from_envvar('GMW_APP_SETTINGS', silent=True)
 app.config.from_prefixed_env(prefix='GMW')
@@ -27,4 +29,4 @@ log = service_log.instance(app)
 
 log.info("Environment used: %s", app.config.get('ENVIRONMENT'))
 
-del environ, Flask, service_celery, service_csrf, service_db, service_log, service_sentry
+del environ, Flask, ProxyFix, service_celery, service_csrf, service_db, service_log, service_sentry

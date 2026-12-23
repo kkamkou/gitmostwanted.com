@@ -9,8 +9,10 @@ are treated as "no signal". The thresholds are calibrated on the 2019-2024 histo
 validated on the production history (2015-2026) before being used.
 """
 from bisect import bisect_left, bisect_right
+from datetime import date
 from statistics import median
 
+OUTAGE = date(2025, 5, 23)  # absolute values are not comparable across this day
 PEERS_DAYS = 60       # repositories measured within this period are the peers of a value
 SIGNAL_FLOOR = 0.1    # below it: no signal (0.1% of the values in 2019-2024, 56% in 2026)
 HOPELESS = 11         # bottom 11% is "hopeless", what "value < 1" meant in 2019-2024

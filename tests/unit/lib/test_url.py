@@ -18,6 +18,6 @@ class LibUrlTestCase(TestCase):
             self.assertTrue(is_same_host(url, 'example.com'), url)
         for url in [
             'https://evil.com/', '//evil.com', '/\\evil.com', 'https:evil.com',
-            'javascript:alert(1)', '/\t/evil.com'
+            'javascript:alert(1)', '/\t/evil.com', '///evil.com', '////evil.com', '//[', 'http://['
         ]:
             self.assertFalse(is_same_host(url, 'example.com'), url)

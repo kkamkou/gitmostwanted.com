@@ -15,9 +15,14 @@ class Url:
 
 
 def is_same_host(url: str, host: str) -> bool:
-    if '\\' in url:
+    url = url.strip()
+    # browsers read "////evil.com" as "//evil.com" and drop tabs and newlines
+    if '\\' in url or url.startswith('//') or not url.isprintable():
         return False
-    parts = urlparse(url.strip())
+    try:
+        parts = urlparse(url)
+    except ValueError:
+        return False
     if parts.scheme or parts.netloc:
         return parts.scheme in ('http', 'https') and parts.netloc == host
     return True

@@ -57,7 +57,6 @@ class ModelsRepoTestCase(TestCase):
         limit = 10
         entry.worth = limit + 5
         self.assertEqual(entry.worth, limit)
-        self.assertEqual(entry.worth_max, limit)
 
     def test_handle_incorrect_status(self):
         self.assertRaises(ValueError, Repo, status='abc')

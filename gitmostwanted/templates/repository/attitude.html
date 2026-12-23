@@ -1,89 +1,67 @@
 {% extends "layout.html" %}
 
-{% if attitude in ['like', 'dislike', 'neutral'] %}
-  {% set page_title = 'Attitude ({})'.format(attitude) %}
-{% else %}
-  {% set page_title = 'Attitude' %}
-{% endif %}
+{% set titles = {'like': 'Liked', 'neutral': 'Not sure', 'dislike': 'Not for me'} %}
+{% set page_title = 'Your radar ({})'.format(titles[attitude]|lower) if attitude else 'Rate repositories' %}
 
-{% from "macros/attitude.html" import user_attitude %}
+{% from "macros/filter.html" import filter_bar %}
 {% from "macros/navigation.html" import pagination %}
-{% from "macros/repository.html" import repository, repository_filter %}
+{% from "macros/repository.html" import full_name, lang_badge, repository, topic_links, trend_line %}
 
 {% block body %}
+  {% set f_lang = request.args.get('lang') or None %}
+  {% set f_status = request.args.get('status') or None %}
+  {% set f_mature = request.args.get('mature') or None %}
+  {% set f_term = request.args.get('term') or None %}
+  {% set clean_url = url_for('user_attitude.list_attitude', attitude=attitude) if attitude else url_for('user_attitude.list_unchecked') %}
+
   <section class="page-section" id="gh-entries">
     <div class="page-intro">
-      <div>
-        <h1 class="page-heading">Repository Attitude</h1>
-        <p class="page-subheading">Curate your personal radar by rating discovered repositories</p>
-      </div>
-      {% if repos.total %}
-        <div class="page-counter">
-          <span class="badge badge-mono">{{ repos.total }} {{ 'repository' if repos.total == 1 else 'repositories' }}</span>
-        </div>
-      {% endif %}
+      <h1 class="page-heading">Your radar</h1>
+      <p class="page-subheading">Rate repositories to build a personal list worth sharing</p>
     </div>
 
-    {% set f_lang = request.args.get('lang') if request.args.get('lang') != 'All' else None %}
-    {% set f_status = request.args.get('status') %}
-    {% set f_mature = request.args.get('mature') %}
-    {% set f_term = request.args.get('term') or None %}
-    {% set has_any_filter = True if (f_lang or f_status or f_mature or f_term) else False %}
-
-    {% call repository_filter(languages) %}
-      <div class="subnav-cluster">
-        <div class="segmented-control" role="tablist" aria-label="Filter by attitude">
-          <a class="seg-item {{ 'active' if not attitude }}"
-             href="{{ url_for('user_attitude.list_unchecked', lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
-            New
+    {% call filter_bar(
+      clean_url, repos.total, repos.total, languages,
+      [('mature', 'Age', '1' if request.args.get('mature') else '', [('', 'Any', ''), ('1', '3+ months', '')])]
+    ) %}
+      <div class="segmented-control" role="group" aria-label="Filter by rating">
+        <a class="seg-item {{ 'active' if not attitude }}"
+           href="{{ url_for('user_attitude.list_unchecked', lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+          New
+        </a>
+        {% for value, title in titles.items() %}
+          <a class="seg-item {{ 'active' if attitude == value }}"
+             href="{{ url_for('user_attitude.list_attitude', attitude=value, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
+            {{ title }}
           </a>
-          {% for r in ['like', 'dislike', 'neutral'] %}
-            <a class="seg-item {{ 'active' if attitude == r }}"
-               href="{{ url_for('user_attitude.list_attitude', attitude=r, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
-              {{ r|capitalize() }}
-            </a>
-          {% endfor %}
-        </div>
+        {% endfor %}
       </div>
     {% endcall %}
 
-    {% if repos.items %}
+    {% if repos.items and not attitude %}
+      {% include 'repository/rate.html' %}
+    {% elif repos.items %}
       <ul class="repo-grid">
         {% for (repo, attitude) in repos.items %}
-          {% call(repo) repository(repo) %}
-            {% if repo.mature %}
-              <a href="{{ url_for('repo_information.details', repo_id=repo.id) }}"
-                 class="stat-btn" title="View popularity analytics"
-                 data-ajax-modal="repoDetailsModal">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                <span>{{ repo.stargazers_count|number_humanize }}</span>
-                <svg class="stat-chart-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-              </a>
-            {% endif %}
-            {{ user_attitude(repo.id, attitude) }}
-          {% endcall %}
+          {{ repository(repo, attitude, trends.get(repo.id)) }}
         {% endfor %}
       </ul>
     {% else %}
       <div class="empty-state">
         <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
         <p>No entries found</p>
-        {% if has_any_filter %}
+        {% if f_lang or f_status or f_mature or f_term %}
           <span class="empty-state-sub">No repositories matched the current search or filter criteria.</span>
-          <a href="{{ url_for('user_attitude.list_attitude', attitude=attitude) if attitude else url_for('user_attitude.list_unchecked') }}" class="btn btn-ghost btn-sm">Clear all filters</a>
+          <a href="{{ clean_url }}" class="btn btn-ghost btn-sm">Clear all filters</a>
         {% endif %}
       </div>
     {% endif %}
   </section>
 
-  <div id="repoDetailsModal" class="modal-backdrop" aria-labelledby="repoDetailsModalTitle" aria-hidden="true" role="dialog">
-    <div class="modal-dialog modal-lg" id="repoDetailsModalContent"></div>
-  </div>
-
   {{
     pagination(
       repos, lang=request.args.get('lang'), status=request.args.get('status'),
       mature=request.args.get('mature'), term=request.args.get('term')
-    ) if repos.pages
+    ) if attitude and repos.pages
   }}
 {% endblock %}

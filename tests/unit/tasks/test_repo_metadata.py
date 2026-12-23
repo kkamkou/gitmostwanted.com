@@ -1,6 +1,8 @@
 from datetime import datetime
 from unittest import TestCase, mock
 
+from sqlalchemy.exc import DataError
+
 from gitmostwanted.app import db
 from gitmostwanted.models.repo import Repo, RepoTopics
 from gitmostwanted.tasks.repo_metadata import metadata_erase, metadata_refresh
@@ -15,9 +17,9 @@ class TasksRepoMetadataTestCase(TestCase):
     def tearDownClass(cls):
         db.drop_all()
 
-    def test_erase_worthless_regardless_of_past_worth(self):
-        self._repo(15, worth=-6, worth_max=10)  # e.g. deleted on GitHub after being "Solid"
-        self._repo(16, worth=-5, worth_max=3)
+    def test_erase_worthless(self):
+        self._repo(15, worth=-6)
+        self._repo(16, worth=-5)
 
         metadata_erase()
 
@@ -25,17 +27,6 @@ class TasksRepoMetadataTestCase(TestCase):
         self.assertIsNone(db.session.get(Repo, 15))
         self.assertIsNotNone(db.session.get(Repo, 16))
         self._cleanup()
-
-    def test_topic_diff_comparison(self):
-        from gitmostwanted.models.repo import RepoTopics
-        existing_topics = [RepoTopics(title='python'), RepoTopics(title='flask')]
-        new_topics = {'python', 'flask'}
-        diff = new_topics.difference(set(t.title for t in existing_topics))
-        self.assertEqual(len(diff), 0)
-
-        new_topics_with_extra = {'python', 'flask', 'sqlalchemy'}
-        diff_extra = new_topics_with_extra.difference(set(t.title for t in existing_topics))
-        self.assertEqual(diff_extra, {'sqlalchemy'})
 
     def _repo(self, repo_id, **kwargs):
         repo = Repo(
@@ -54,7 +45,8 @@ class TasksRepoMetadataTestCase(TestCase):
     def test_refresh_syncs_topics_and_license(self, fake):
         repo = self._repo(10, topics=[RepoTopics(title='old'), RepoTopics(title='keep')])
         fake.return_value = {
-            'description': 'd', 'forks_count': 1, 'full_name': repo.full_name, 'homepage': None,
+            'name': 'new', 'html_url': 'https://github.com/org/new',  # renamed
+            'description': 'd', 'forks_count': 1, 'full_name': 'org/new', 'homepage': None,
             'language': 'Python', 'open_issues_count': 0, 'size': 1, 'stargazers_count': 1,
             'subscribers_count': 1, 'license': {'key': 'x' * 30}, 'topics': ['keep']
         }, 200
@@ -65,6 +57,10 @@ class TasksRepoMetadataTestCase(TestCase):
         repo = db.session.get(Repo, 10)
         self.assertEqual({t.title for t in repo.topics}, {'keep'})
         self.assertEqual(repo.license, 'x' * 20)
+        self.assertEqual(
+            (repo.name, repo.full_name, repo.html_url),
+            ('new', 'org/new', 'https://github.com/org/new')
+        )
         self.assertFalse(repo.awesome)
         self._cleanup()
 
@@ -72,6 +68,7 @@ class TasksRepoMetadataTestCase(TestCase):
     def test_refresh_detects_awesome_list(self, fake):
         repo = self._repo(14)
         fake.return_value = {
+            'name': repo.name, 'html_url': repo.html_url,
             'description': None, 'forks_count': 1, 'full_name': repo.full_name, 'homepage': None,
             'language': 'Go', 'open_issues_count': 0, 'size': 1, 'stargazers_count': 1,
             'subscribers_count': 1, 'license': None, 'topics': ['awesome', 'awesome-list']
@@ -106,4 +103,27 @@ class TasksRepoMetadataTestCase(TestCase):
 
         db.session.expire_all()
         self.assertEqual(db.session.get(Repo, 13).worth, 4)
+        self._cleanup()
+
+    @mock.patch('gitmostwanted.tasks.repo_metadata.api.repo_info_by_id')
+    def test_refresh_penalizes_only_missing_repo(self, fake):
+        self._repo(17, worth=5)
+        for code in (0, 403, 500):
+            fake.return_value = None, code
+            metadata_refresh(14)
+            db.session.expire_all()
+            self.assertEqual(db.session.get(Repo, 17).worth, 5, code)
+        self._cleanup()
+
+    @mock.patch('gitmostwanted.tasks.repo_metadata.repo_update')
+    @mock.patch('gitmostwanted.tasks.repo_metadata.api.repo_info_by_id')
+    def test_refresh_continues_after_broken_repo(self, fake, fake_update):
+        self._repo(18)
+        self._repo(19)
+        fake.return_value = {'id': 1}, 200
+        fake_update.side_effect = [DataError('', {}, Exception('too long')), None]
+
+        metadata_refresh(14)
+
+        self.assertEqual(fake_update.call_count, 2)
         self._cleanup()

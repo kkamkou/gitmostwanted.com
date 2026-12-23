@@ -8,11 +8,11 @@
     {% if g.user %}
       <meta name="csrf-token" content="{{ csrf_token() }}">
     {% endif %}
-    <meta name="description" content="Advanced explore of github.com. The main goal is to highlight the most interesting repositories and exclude others.">
+    <meta name="description" content="{{ page_description or 'Advanced explore of github.com. The main goal is to highlight the most interesting repositories and exclude others.' }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}?v=7">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <script>
       (function () {
@@ -60,19 +60,23 @@
                 <a href="{{ url_for('user_attitude.list_unchecked') }}"
                    class="nav-item {{ 'active' if request.blueprint == 'user_attitude' }}">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                  <span>Attitude</span>
+                  <span>Rate</span>
                 </a>
               {% else %}
                 <a href="{{ url_for('user_oauth.login', next=url_for('user_attitude.list_unchecked')) }}"
                    class="nav-item">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                  <span>Attitude</span>
+                  <span>Rate</span>
                 </a>
               {% endif %}
+              <button type="button" class="nav-item nav-account" aria-expanded="false" aria-controls="account">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                <span>Account</span>
+              </button>
             </nav>
           </div>
 
-          <div class="header-actions">
+          <div class="header-actions" id="account">
             <button type="button" class="icon-btn" id="themeToggle" title="Toggle color theme" aria-label="Toggle color theme">
               <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
               <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
@@ -86,7 +90,7 @@
               <button type="button" class="btn btn-ghost btn-sm" data-modal-open="whatIsGmwModal">
                 What is it?
               </button>
-              <a href="{{ url_for('user_oauth.login', scope='user:email') }}" class="btn btn-primary btn-sm">
+              <a href="{{ url_for('user_oauth.login') }}" class="btn btn-primary btn-sm">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
                 <span>Login via GitHub</span>
               </a>
@@ -104,7 +108,7 @@
                   </a>
                   <a href="{{ url_for('user_attitude.list_unchecked') }}" class="dropdown-item">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-                    <span>Unchecked</span>
+                    <span>Rate new</span>
                   </a>
                   <a href="#repoSubmitModal" class="dropdown-item" data-modal-open="repoSubmitModal">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -193,8 +197,7 @@
       </div>
     </div>
 
-    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js" defer></script>
-    <script type="text/javascript" src="{{ url_for('static', filename='common.js') }}?v=6"></script>
+    <script type="text/javascript" src="{{ url_for('static', filename='common.js') }}?v=7"></script>
     {% block js %}{% endblock %}
   </body>
 </html>
