@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, timedelta
 from unittest import TestCase
 
@@ -83,7 +84,11 @@ class WebListsTestCase(TestCase):
                 self._login()
             body = self._get('/trending/?lang=Python')
             self.assertIn('data-found="1"', body)
-            self.assertIn('<polyline', body)
+            self.assertIn('--rank: 100', body)  # the highest score of its wall
+            self.assertIn('score 5', body)
+            self.assertNotIn('id="case"', body)
+            body = self._get('/trending/?lang=Python&case=org/one')
+            self.assertIn('id="case"', body)
             self.assertIn('/topic/gpu/', body)
 
     def test_details_page(self):
@@ -92,12 +97,90 @@ class WebListsTestCase(TestCase):
         self.assertEqual(body.count('<li class="is-gain"'), 2)
         self.assertEqual(body.count('<li class="is-loss"'), 1)
         self.assertIn('no signal', body)
-        self.assertEqual(body.count('data-tip='), 4)
+        self.assertEqual(body.count('<li class="stack '), 5)
+        self.assertNotIn('class="history"', body)  # the stacks show everything
         self.assertLess(body.index('/repository/org/three'), body.index('/repository/org/two'))
         self.assertNotIn('org/gone', body)
-        self.assertEqual(self._get('/repository/org/one?chart=raw').count('data-tip='), 5)
-        self.assertIn('not enough measurements', self._get('/repository/org/two'))
+        self.assertIn('score 4.5', self._get('/repository/org/one?chart=raw'))
+        self.assertIn('Not checked yet', self._get('/repository/org/two'))
         self.assertEqual(self.app.get('/repository/org/none').status_code, 404)
+
+    def test_details_page_keeps_the_long_history(self):
+        for i in range(20):
+            db.session.add(RepoMean(
+                repo_id=2, value=i, percentile=None if i == 3 else i,
+                created_at=date(2025, 1, 1) + timedelta(days=30 * i)
+            ))
+        db.session.commit()
+        body = self._get('/repository/org/two')
+        self.assertIn('All 20 checks since January 2025', body)
+        self.assertEqual(body.count('data-tip='), 19)
+        self.assertEqual(body.count('class="chart-rule'), 2)
+        body = self._get('/repository/org/two?chart=raw')
+        self.assertEqual(body.count('data-tip='), 20)
+        self.assertNotIn('class="chart-rule', body)
+
+    def test_details_page_links_back_to_the_list(self):
+        for referrer, is_shown in (
+            ('http://localhost/top/stars/?lang=Go', True), ('https://evil.example.com/', False),
+            ('http://localhost/repository/org/two', False), (None, False)
+        ):
+            body = self.app.get(
+                '/repository/org/one', headers={'Referer': referrer} if referrer else {}
+            ).data.decode('utf-8')
+            self.assertEqual('Back to the list' in body, is_shown, referrer)
+
+    def test_details_page_shows_the_rating(self):
+        self.assertIn('Log in to rate', self._get('/repository/org/one'))
+        self._login()
+        self.assertNotIn('attitude active-', self._get('/repository/org/one'))
+        self.app.post('/attitude/1/neutral')
+        self.assertIn('attitude active-neutral', self._get('/repository/org/one'))
+
+    def _open_case(self, url):
+        body = self._get(url)
+        cases = re.findall('aria-label="Case file of ([^"]+)"', body)
+        picked = re.findall('is-picked[^>]*>\\s*<a href="[^"]*" title="([^":]+)', body)
+        self.assertEqual(cases, picked)
+        return cases[0] if cases else None
+
+    def test_case_on_top(self):
+        self.assertEqual(self._open_case('/?case=org/two'), 'org/two')
+        self.assertEqual(self._open_case('/topic/gpu/?case=org/three'), 'org/three')
+        first = self._open_case('/')
+        for name in ('org/unknown', 'org/gone', '', '<script>x'):  # ignored
+            self.assertEqual(self._open_case('/?case=' + name), first)
+        self.assertNotIn('<script>x', self._get('/?case=<script>x'))
+        self.assertIsNone(self._open_case('/?term=nothing&case=org/one'))
+
+    def test_case_must_be_on_the_page(self):
+        for i in range(20):
+            db.session.add(repo(100 + i, 'org/more{}'.format(i), stargazers_count=200 + i))
+        db.session.commit()
+        self.assertEqual(self._open_case('/top/stars/?case=org/one'), 'org/more19')
+        self.assertEqual(self._open_case('/top/stars/solid/2?case=org/one'), 'org/one')
+        self.assertEqual(self._open_case('/?lang=Go&case=org/one'), 'org/three')
+
+    def test_case_on_ratings(self):
+        self._login()
+        self.app.post('/attitude/1/like')
+        self.assertIsNone(self._open_case('/attitude/like'))
+        self.assertIsNone(self._open_case('/attitude/like?case=org/two'))
+        self.assertEqual(self._open_case('/attitude/like?case=org/one'), 'org/one')
+        self.assertNotIn('id="case"', self._get('/unchecked/?case=org/two'))
+
+    def test_case_keeps_the_filters_and_does_not_leak(self):
+        for i in range(20):
+            db.session.add(repo(100 + i, 'org/more{}'.format(i), stargazers_count=200 + i))
+        db.session.commit()
+        body = self._get('/top/stars/?lang=Python&term=org%2F&case=org/more3&_external=1')
+        links = re.findall('<a href="([^"]+)" title="org/more4"', body)
+        self.assertEqual(
+            links, ['/top/stars/?lang=Python&amp;term=org/&amp;case=org/more4&amp;_external=1#case']
+        )
+        rest = re.sub('<a href="[^"]+#case"', '', body)  # pages, filters, languages and topics
+        self.assertIn('/top/stars/solid/2?lang=Python', rest)
+        self.assertNotIn('case=', rest)
 
     def test_details_by_id_redirects(self):
         res = self.app.get('/repository/details/1')

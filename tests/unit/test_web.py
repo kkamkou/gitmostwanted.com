@@ -137,7 +137,7 @@ class WebTestCase(TestCase):
         body = self.app.get('/?awesome=1').data.decode('utf-8')
         self.assertIn(project.full_name, body)
         self.assertIn(listing.full_name, body)
-        self.assertIn('pill-awesome', body)
+        self.assertIn('List</span>', body)
         self.assertIn('name="awesome" value="1" checked', body)  # sort and tier keep the filter
 
         self.assertNotIn(
@@ -298,7 +298,7 @@ class WebTestCase(TestCase):
             ('#', set()), ('', {'facebook/react', 'golang/go', 'a_b/c'})
         ):
             body = self.app.get('/', query_string={'term': term}).data.decode('utf-8')
-            found = set(re.findall('title="([^" ]+/[^" ]+)" class="repo-link"', body))
+            found = set(re.findall('href="[^"]+#case" title="([^"]+)"', body))
             self.assertEqual(found, expected, term)
         Repo.query.delete()
         db.session.commit()

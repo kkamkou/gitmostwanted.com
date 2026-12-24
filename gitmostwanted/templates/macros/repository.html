@@ -1,75 +1,11 @@
-{% from "macros/attitude.html" import user_attitude %}
-
-{% macro lang_badge(language) -%}
-  <span class="lang-badge {{ '' if language else 'lang-badge-muted' }}">
-    <span class="lang-dot" data-lang="{{ language|lower if language }}"></span>
-    <span>{{ language or 'Polyglot' }}</span>
-  </span>
-{%- endmacro %}
-
 {% macro full_name(name) -%}
-  {% if '/' in name %}<span class="repo-owner">{{ name.split('/')[0] }}/</span>{% endif %}<span class="repo-name">{{ name.split('/', 1)[-1] }}</span>
-{%- endmacro %}
-
-{% macro trend_line(ranks) -%}
-  {% set line = ranks|sparkline %}
-  {% if line %}
-    {% set dots = line.split() %}
-    <svg class="trend-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <polygon points="{{ line }} {{ dots[-1].split(',')[0] }},100 {{ dots[0].split(',')[0] }},100"></polygon>
-      <polyline points="{{ line }}"></polyline>
-      <path d="M{{ dots[-1] }}h0"></path>
-    </svg>
-  {% endif %}
+  {% if '/' in name %}<span class="repo-owner">{{ name.split('/')[0] }}/</span><wbr>{% endif %}<span class="repo-name">{{ name.split('/', 1)[-1] }}</span>
 {%- endmacro %}
 
 {% macro topic_links(topics) -%}
   <div class="topics-list">
     {% for topic in topics %}
-      <a class="topic-tag" href="{{ url_for('repo_rating.top', topic=topic.title) }}">{{ topic.title }}</a>
+      <a class="topic-tag" href="{{ url_for('repo_rating.top', topic=topic.title) }}">#{{ topic.title }}</a>
     {% endfor %}
   </div>
-{%- endmacro %}
-
-{% macro repository(repo, attitude=None, trend=None, position=None) -%}
-  <li class="repo-card {{ repo.status }}">
-    <div class="repo-head">
-      <h3 class="repo-title">
-        {% if position %}<span class="repo-position" title="Position in the list">{{ position }}</span>{% endif %}
-        <a href="{{ repo.html_url }}" target="_blank" rel="noopener" title="{{ repo.full_name }}" class="repo-link">{{ full_name(repo.full_name) }}</a>
-      </h3>
-
-      <div class="repo-badges">
-        {% if repo.awesome %}
-          <span class="status-pill pill-awesome" title="Awesome list (a curated collection of links, not a project)">List</span>
-        {% endif %}
-        {% if repo.status == 'hopeless' %}
-          <span class="status-pill pill-hopeless" title="Little activity compared with other repositories">
-            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>
-            <span>Cooling</span>
-          </span>
-        {% endif %}
-      </div>
-    </div>
-
-    <p class="repo-description {{ '' if repo.description else 'repo-description-empty' }}">{{ repo.description or 'No description provided.' }}</p>
-
-    <div class="repo-tags">
-      {{ topic_links(repo.topics[:3]) if repo.topics }}
-      {{ user_attitude(repo.id, attitude) if g.user }}
-    </div>
-
-    <div class="repo-meta">
-      {{ lang_badge(repo.language) }}
-      {% if repo.stargazers_count %}<span class="repo-stars" title="Stars"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>{{ repo.stargazers_count|number_humanize }}</span>{% endif %}
-    </div>
-
-    <div class="repo-side">
-      {{ caller(repo) if caller }}
-      <a href="{{ url_for('repo_information.details', full_name=repo.full_name) }}" class="repo-analytics"
-         title="Activity rank in the last 12 checks" aria-label="Analytics of {{ repo.full_name }}">
-        {{ trend_line(trend)|trim or 'Analytics' }}
-      </a>
-    </div>
-  </li>
 {%- endmacro %}

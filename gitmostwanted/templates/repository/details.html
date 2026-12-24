@@ -3,108 +3,105 @@
 {% set page_title = entry.full_name %}
 {% set page_description = '%s: activity rank, worth and similar repositories. %s'|format(entry.full_name, entry.description or '') %}
 
-{% from "macros/repository.html" import full_name, lang_badge, topic_links %}
+{% from "macros/desk.html" import desk %}
+{% from "macros/repository.html" import full_name, topic_links %}
+{% from "macros/suspect.html" import suspect_icon %}
 
 {% block body %}
-  <section class="details-header">
-    <div>
-      <h1 class="details-title">{{ full_name(entry.full_name) }}</h1>
-      <p>{{ entry.description or 'No description provided.' }}</p>
+  {% if back or entry.homepage %}
+    <div class="container details-links">
+      {% if back %}<a class="details-back" href="{{ back }}"><span aria-hidden="true">&#8249;</span> Back to the list</a>{% endif %}
       {% if entry.homepage %}
-        <a href="{{ entry.homepage }}" target="_blank" rel="noopener" class="repo-homepage"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg> <span>{{ entry.homepage|replace('https://', '')|replace('http://', '')|trim('/') }}</span></a>
+        <a class="details-homepage" href="{{ entry.homepage }}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg> <span>{{ entry.homepage|replace('https://', '')|replace('http://', '')|trim('/') }}</span></a>
       {% endif %}
     </div>
-    <div class="details-actions">
-      <button type="button" class="btn btn-ghost" data-copy-link><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg><span aria-live="polite">Copy link</span></button>
-      <a href="{{ entry.html_url }}" target="_blank" rel="noopener" class="btn btn-primary"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg> Open on GitHub</a>
+  {% endif %}
+
+  {{ desk(entry, checks, rule, config.REPOSITORY_WORTH_MAX, attitude=attitude, is_raw=is_raw, logged_in=g.user) }}
+
+  {% if chart and means|length > rule.BASELINE %}
+    <details class="history">
+      <summary>All {{ means|length }} checks since {{ means[0].created_at.strftime('%B %Y') }}</summary>
+    <div class="chart" role="img" aria-label="{{ 'Score' if is_raw else 'Rank' }} from {{ chart.points[0][2].strftime('%B %Y') }} ({{ chart.points[0][3]|round(1) }}) to {{ chart.points[-1][2].strftime('%B %Y') }} ({{ chart.points[-1][3]|round(1) }})">
+      {% if chart.outage is not none %}<div class="chart-outage" style="left: {{ chart.outage }}%"></div>{% endif %}
+      {% for y, label in chart.ticks %}<div class="chart-tick" style="top: {{ y }}%"><span>{{ label }}</span></div>{% endfor %}
+      {% for x, label in chart.dates %}<span class="chart-date" style="left: {{ x }}%">{{ label }}</span>{% endfor %}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="{% for x, y, _, _ in chart.points %}{{ x }},{{ y }} {% endfor %}"></polyline></svg>
+      {% if not is_raw %}
+        <div class="chart-rule" style="top: {{ 100 - rule.GAIN }}%"><span>{{ rule.GAIN }} and above gains worth</span></div>
+        <div class="chart-rule" style="top: {{ 100 - rule.HOPELESS }}%"><span>Below {{ rule.HOPELESS }} loses worth</span></div>
+      {% endif %}
+      {% for x, y, day, value in chart.points %}<i style="left: {{ x }}%; --y: {{ y }}%" data-tip="{{ day.strftime('%b %Y') }}: {{ value|round(1) }}"></i>{% endfor %}
     </div>
-  </section>
+    </details>
+  {% endif %}
 
-  <div class="details-facts">
-    <div class="fact"><b>{{ entry.worth }} of {{ config.REPOSITORY_WORTH_MAX }}</b><span>worth</span></div>
-    {% if entry.stargazers_count %}
-      <div class="fact"><b>{{ entry.stargazers_count|number_humanize }}</b><span>stars</span></div>
-      <div class="fact"><b>{{ entry.forks_count|number_humanize }}</b><span>forks</span></div>
-      <div class="fact"><b>{{ entry.subscribers_count|number_humanize }}</b><span>watchers</span></div>
-    {% endif %}
-    <div class="fact"><b>{{ entry.language or 'Polyglot' }}</b><span>language</span></div>
-    {% if entry.license %}<div class="fact"><b>{{ entry.license }}</b><span>license</span></div>{% endif %}
-  </div>
-
-  {{ topic_links(entry.topics) if entry.topics }}
-
-  <section class="panel">
-    <div class="panel-head">
-      <h2>{{ 'Raw activity score' if is_raw else 'Activity rank compared with other repositories' }}</h2>
-      <div class="segmented-control" role="group" aria-label="Chart type">
-        <a class="seg-item {{ '' if is_raw else 'active' }}" href="{{ url_for('repo_information.details', full_name=entry.full_name) }}">Rank</a>
-        <a class="seg-item {{ 'active' if is_raw }}" href="{{ url_for('repo_information.details', full_name=entry.full_name, chart='raw') }}" rel="nofollow">Raw score</a>
-      </div>
-    </div>
-    {% if chart %}
-      <div class="chart" role="img" aria-label="{{ 'Score' if is_raw else 'Rank' }} from {{ chart.points[0][2].strftime('%B %Y') }} ({{ chart.points[0][3]|round(1) }}) to {{ chart.points[-1][2].strftime('%B %Y') }} ({{ chart.points[-1][3]|round(1) }})">
-        {% if chart.outage is not none %}<div class="chart-outage" style="left: {{ chart.outage }}%"></div>{% endif %}
-        {% for y, label in chart.ticks %}<div class="chart-tick" style="top: {{ y }}%"><span>{{ label }}</span></div>{% endfor %}
-        {% for x, label in chart.dates %}<span class="chart-date" style="left: {{ x }}%">{{ label }}</span>{% endfor %}
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="{% for x, y, _, _ in chart.points %}{{ x }},{{ y }} {% endfor %}"></polyline></svg>
-        {% if not is_raw %}
-          <div class="chart-rule chart-rule-gain" style="top: {{ 100 - rule.GAIN }}%"><span>{{ rule.GAIN }} and above gains worth</span></div>
-          <div class="chart-rule chart-rule-loss" style="top: {{ 100 - rule.HOPELESS }}%"><span>Below {{ rule.HOPELESS }} loses worth</span></div>
-        {% endif %}
-        {% for x, y, day, value in chart.points %}<i style="left: {{ x }}%; --y: {{ y }}%" data-tip="{{ day.strftime('%b %Y') }}: {{ value|round(1) }}"></i>{% endfor %}
-      </div>
-      {% if chart.outage is not none %}
-        <p class="chart-note">
+  <div class="container details-info">
+    {% if entry.description and entry.description|length > 75 %}<p class="details-about">{{ entry.description }}</p>{% endif %}
+    {% if means %}
+      <p class="text-muted">
+        Checked about once a month.
+        {% if means[-1].created_at > rule.OUTAGE %}
           Since {{ rule.OUTAGE.day }} {{ rule.OUTAGE.strftime('%B %Y') }} the source data is incomplete
-          (<a href="https://github.com/igrigorik/gharchive.org/issues/310" target="_blank" rel="noopener">GH Archive issue</a>).
-          {{ 'Scores dropped for every repository at once, so compare the rank instead.' if is_raw else 'The rank still holds: it compares repositories measured in the same period.' }}
-        </p>
-      {% endif %}
-    {% else %}
-      <p class="text-muted">There are not enough measurements for a chart yet.</p>
-    {% endif %}
-  </section>
-
-  <div class="details-columns">
-    <section class="panel">
-      <h2>Why the worth is {{ entry.worth }}</h2>
-      {% if steps %}
-        <ol class="worth-steps">
-          {% for day, rank, step in steps %}
-            <li class="{{ 'is-gain' if step > 0 else 'is-loss' if step < 0 }}" title="{{ day.strftime('%-d %B %Y') }}: {{ 'no signal' if rank is none else 'rank %.0f'|format(rank) }}">
-              <b>{{ '%+d'|format(step) if step else '0' }}</b><span>{{ day.strftime('%b') }}</span>
-            </li>
-          {% endfor %}
-        </ol>
-      {% endif %}
-      <p>
-        Every monthly check moves the worth: +1 at rank {{ rule.GAIN }} or higher, &minus;1 below {{ rule.HOPELESS }}
-        or more than {{ rule.DECLINE }} points under the usual rank of this repository. A check without signal changes nothing.
-        It starts at {{ config.REPOSITORY_WORTH_DEFAULT }} and is capped at {{ config.REPOSITORY_WORTH_MAX }}.
+          (<a href="https://github.com/igrigorik/gharchive.org/issues/310" target="_blank" rel="noopener">GH Archive issue</a>){{
+            '. Scores dropped for every repository at once, so compare the rank instead.' if is_raw
+            else ', but the rank still holds: it compares repositories measured in the same period.' }}
+        {% endif %}
       </p>
-    </section>
-
-    {% if similar %}
-      <section class="panel">
-        <h2>Similar repositories</h2>
-        <ul class="similar-list">
-          {% for repo in similar %}
-            <li><a href="{{ url_for('repo_information.details', full_name=repo.full_name) }}" class="repo-link">{{ full_name(repo.full_name) }}</a>{{ lang_badge(repo.language) }}</li>
-          {% endfor %}
-        </ul>
-      </section>
     {% endif %}
+
+    <div class="details-columns">
+      <div>
+        <section>
+          <h2>Why the worth is {{ entry.worth }}</h2>
+          {% if checks %}
+            <ol class="worth-steps">
+              {% for c in checks %}
+                <li class="{{ 'is-gain' if c.step > 0 else 'is-loss' if c.step < 0 }}" title="{{ c.day.strftime('%-d %B %Y') }}: {{ 'no signal' if c.rank is none else 'rank %.0f'|format(c.rank) }}">
+                  <b>{{ '%+d'|format(c.step) if c.step else '0' }}</b><span>{{ c.day.strftime('%b') }}</span>
+                </li>
+              {% endfor %}
+            </ol>
+          {% endif %}
+          <p>
+            +1 at rank {{ rule.GAIN }} or higher, &minus;1 below {{ rule.HOPELESS }} or more than {{ rule.DECLINE }} points
+            under its usual rank. A check without signal changes nothing.
+            It starts at {{ config.REPOSITORY_WORTH_DEFAULT }} and is capped at {{ config.REPOSITORY_WORTH_MAX }}.
+          </p>
+        </section>
+
+        <details class="details-debug">
+          <summary>Technical details</summary>
+          <ul>
+            <li>ID: {{ entry.id }}</li>
+            <li>Status: {{ entry.status }}</li>
+            {% if entry.status_updated_at %}<li>Updated: {{ entry.status_updated_at.isoformat(timespec='minutes') }}</li>{% endif %}
+            {% if entry.checked_at %}<li>Checked: {{ entry.checked_at.isoformat(timespec='minutes') }}</li>{% endif %}
+          </ul>
+        </details>
+
+        {% if entry.topics %}
+          <section>
+            <h2>Topics</h2>
+            {{ topic_links(entry.topics) }}
+          </section>
+        {% endif %}
+      </div>
+
+      {% if similar %}
+        <section>
+          <h2>Similar repositories</h2>
+          <ul class="similar-list">
+            {% for repo in similar %}
+              <li>
+                {{ suspect_icon('hat', repo.language, repo.id) }}
+                <a href="{{ url_for('repo_information.details', full_name=repo.full_name) }}">{{ full_name(repo.full_name) }}</a>
+                <span class="text-muted">{{ repo.language or 'Polyglot' }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+    </div>
   </div>
-
-  <details class="details-debug">
-    <summary>Technical details</summary>
-    <span class="badge badge-mono">ID: {{ entry.id }}</span>
-    <span class="badge badge-mono">Status: {{ entry.status }}</span>
-    {% if entry.status_updated_at %}
-      <span class="badge badge-mono">Updated: {{ entry.status_updated_at.isoformat(timespec='minutes') }}</span>
-    {% endif %}
-    {% if entry.checked_at %}
-      <span class="badge badge-mono">Checked: {{ entry.checked_at.isoformat(timespec='minutes') }}</span>
-    {% endif %}
-  </details>
 {% endblock %}

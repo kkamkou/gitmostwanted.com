@@ -1,26 +1,33 @@
 """
-Coordinates for the inline SVG charts: percents of the chart box, y points down.
+The stacks of paper of a case file, and the coordinates of its line chart:
+percents of the chart box, y points down.
 """
 from datetime import date
 from math import ceil
 
-from gitmostwanted.lib.worth import OUTAGE
+from gitmostwanted.lib.worth import BASELINE, OUTAGE, worth_step
 
-SPARK_SPAN = 20  # rank points; a smaller change must not look like a dramatic one
+FALL = 10  # rank points since the last known check that are worth a note
 
 
-def sparkline(ranks: list) -> str:
-    """The points of an SVG polyline, empty if there is not enough signal for a line."""
-    known = [(i, r) for i, r in enumerate(ranks or []) if r is not None]
-    if len(known) < 2:
-        return ''
-    low, high = min(r for _, r in known), max(r for _, r in known)
-    span = max(high - low, SPARK_SPAN)
-    bottom = (low + high - span) / 2
-    return ' '.join(
-        '{:.1f},{:.1f}'.format(100 * i / (len(ranks) - 1), 90 - 80 * (r - bottom) / span)
-        for i, r in known
-    )
+def checks(means: list, is_raw: bool = False) -> list:
+    """The newest BASELINE of `means` (RepoMean, oldest first) as the stacks of macros/desk.html."""
+    ranks = [m.percentile for m in means]
+    first = max(0, len(means) - BASELINE)
+    top = max((m.value for m in means[first:]), default=0) or 1
+    result = []
+    for i, mean in enumerate(means[first:], first):
+        rank, before = ranks[i], next((r for r in reversed(ranks[:i]) if r is not None), None)
+        fell = None not in (rank, before) and before - rank >= FALL
+        result.append({
+            'day': mean.created_at,
+            'rank': rank,
+            'value': mean.value if is_raw else rank,
+            'height': 100 * mean.value / top if is_raw else rank,
+            'step': worth_step(ranks[:i + 1]),
+            'before': before if fell and not is_raw else None
+        })
+    return result
 
 
 def timeline(points: list, top: int = None) -> dict:

@@ -1,0 +1,100 @@
+{#
+  The line-up. Height = activity rank, coat width = stars, hat colour = language, mask = your rating.
+  All drawing is CSS (case.css) and the symbols in images/suspects.svg; nothing here needs JavaScript.
+#}
+{% set sprite = url_for('static', filename='images/suspects.svg') ~ '?v=8' %}
+
+{# just the head or just the hat, for lists, filters and the photo on the case file #}
+{% macro suspect_icon(kind, language, variant=0, attitude=None) -%}
+  <svg class="suspect-icon suspect-icon-{{ kind }} hat-{{ variant % 5 }}" data-lang="{{ language|lower if language }}" data-mask="{{ attitude or '' }}" aria-hidden="true"><use href="{{ sprite }}#{{ kind }}-{{ variant % 5 }}"></use></svg>
+{%- endmacro %}
+
+{# `rule` is gitmostwanted.lib.worth, None for the scores of Trending; `units` replace the numbers #}
+{% macro wall_marks(rule=None, units=None) -%}
+  <div class="wall-marks" aria-hidden="true">
+    {% if rule %}
+      <i class="wall-zone wall-zone-gain" style="--r: {{ rule.GAIN }}"></i>
+      <i class="wall-zone wall-zone-loss" style="--r: {{ rule.HOPELESS }}"></i>
+    {% endif %}
+    {% for r in range(20, 101, 5) %}
+      <i class="wall-line {{ 'wall-line-ten' if r % 10 == 0 }}" style="--r: {{ r }}">{% if r % 10 == 0 and not (rule and r == 40) %}<b data-r="{{ units[r] if units else r }}">{{ units[r] if units else r }}</b>{% endif %}</i>
+    {% endfor %}
+    {% if rule %}<i class="wall-line wall-line-rule" style="--r: {{ rule.GAIN }}"><b data-r="{{ rule.GAIN }}">{{ rule.GAIN }}</b></i>{% endif %}
+  </div>
+{%- endmacro %}
+
+{# `people` is a row of gitmostwanted.lib.line_up.rows(), `picked` is the full name of the open case #}
+{% macro line_up(people, picked=None, rule=None, units=None, label='Line-up', case_url=None) -%}
+  <section class="wall {{ 'wall-scores' if units }}" aria-label="{{ label }}">
+    {{ wall_marks(rule, units) }}
+    <ol class="line-up">
+      {% for p in people %}
+        {% set name = p.name.split('/', 1)[-1]|truncate(13, True, '…', 0) %}
+        {% set tags = ['No signal'] if p.rank is none else ['Cooling'] if p.status == 'hopeless' else ['Case closed'] if p.status == 'deleted' else [] %}
+        {% if p.awesome %}{% do tags.append('List') %}{% endif %}
+        <li class="suspect hat-{{ p.variant % 5 }} {{ 'is-picked' if p.name == picked }} {{ 'is-absent' if p.rank is none else 'is-low' if p.rank < 40 }}"
+            style="--rank: {{ p.rank|round(1) if p.rank is not none else 0 }}; --bulk: {{ p.bulk|round(2) }}">
+          <a {% if case_url %}href="{{ case_url(p.name) }}" title="{{ p.name }}{{ ': ' ~ p.hint if p.hint }}"{% endif %}>
+            {% if p.rank is not none %}
+              <span class="suspect-body" aria-hidden="true">
+                <svg class="suspect-head" data-lang="{{ p.language|lower if p.language }}" data-mask="{{ p.attitude or '' }}"><use href="{{ sprite }}#head-{{ p.variant % 5 }}"></use></svg>
+                <svg class="suspect-shoulders"><use href="{{ sprite }}#shoulders"></use></svg>
+                <span class="suspect-coat"></span>
+                <svg class="suspect-legs"><use href="{{ sprite }}#legs"></use></svg>
+              </span>
+            {% endif %}
+            <span class="board">
+              <b class="board-number">{{ p.number }}</b>
+              <span class="board-name" style="--len: {{ [name|length, 7]|max }}">{{ name }}</span>
+              <span>{{ p.language or 'Polyglot' }}</span>
+              <span>{{ p.line }}</span>
+            </span>
+            {% if tags %}<span class="suspect-tag">{{ tags|join(', ') }}</span>{% endif %}
+          </a>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{%- endmacro %}
+
+{# what the picture means, at the bottom of the first wall #}
+{% macro wall_foot(caption) -%}
+  <div class="wall-foot">
+    <span>{{ caption }}</span>
+    <div class="wall-key">
+      {% for value, text in (('like', 'Liked'), ('neutral', 'Not sure'), ('dislike', 'Not for me'), ('', 'Not rated')) %}
+        <span><svg data-mask="{{ value }}" aria-hidden="true"><use href="{{ sprite }}#mask"></use></svg>{{ text }}</span>
+      {% endfor %}
+    </div>
+  </div>
+{%- endmacro %}
+
+{# nothing found: only a hat was left; `clear_url` is None when there are no filters to clear #}
+{% macro empty_wall(rule=None, clear_url=None) -%}
+  <section class="wall wall-empty">
+    {{ wall_marks(rule) }}
+    <div class="line-up">
+      <div class="suspect"><a><svg class="lost-hat hat-0" aria-hidden="true"><use href="{{ sprite }}#hat-0"></use></svg></a></div>
+    </div>
+  </section>
+  <div class="container empty-state">
+    <h2>No repositories matched</h2>
+    <p>Only this hat was left at the scene.{{ ' Change the search or the filters.' if clear_url }}</p>
+    {% if clear_url %}<a href="{{ clear_url }}" class="btn btn-primary">Clear filters</a>{% endif %}
+  </div>
+{%- endmacro %}
+
+{# a list page (`units` has an item for every wall): the first wall, the open case (common.js replaces what is in [data-case]), the other walls #}
+{% macro walls(rows, case_url, rule=None, units=(), picked=None, caption='') -%}
+  {% for row in rows %}
+    {% if loop.first %}
+      <div class="wall-first">
+        {{ line_up(row, picked, rule, units[0], 'Line-up', case_url) }}
+        {{ wall_foot(caption) }}
+      </div>
+      <div data-case>{{ caller() }}</div>
+    {% else %}
+      <div class="wall-second">{{ line_up(row, picked, rule, units[loop.index0], 'Line-up, row %d'|format(loop.index), case_url) }}</div>
+    {% endif %}
+  {% endfor %}
+{%- endmacro %}

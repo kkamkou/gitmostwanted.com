@@ -4,17 +4,17 @@
   {% do view_args.update(kwargs) %}
 
   {% if paginator.pages > 1 %}
-    <nav class="pagination-bar" aria-label="Pagination">
+    <nav aria-label="Pagination">
       <ul class="pagination-list">
         <li>
           {% if paginator.has_prev %}
             <a href="{{ url_for(request.endpoint, page=paginator.prev_num, **view_args) }}"
-               class="page-btn page-nav-btn" aria-label="Previous page" title="Previous page">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+               class="page-btn" aria-label="Previous page" title="Previous page">
+              <span aria-hidden="true">&#8249;</span>
             </a>
           {% else %}
-            <span class="page-btn page-nav-btn disabled" aria-disabled="true">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            <span class="page-btn disabled" aria-disabled="true">
+              <span aria-hidden="true">&#8249;</span>
             </span>
           {% endif %}
         </li>
@@ -39,12 +39,12 @@
         <li>
           {% if paginator.has_next %}
             <a href="{{ url_for(request.endpoint, page=paginator.next_num, **view_args) }}"
-               class="page-btn page-nav-btn" aria-label="Next page" title="Next page">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+               class="page-btn" aria-label="Next page" title="Next page">
+              <span aria-hidden="true">&#8250;</span>
             </a>
           {% else %}
-            <span class="page-btn page-nav-btn disabled" aria-disabled="true">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            <span class="page-btn disabled" aria-disabled="true">
+              <span aria-hidden="true">&#8250;</span>
             </span>
           {% endif %}
         </li>

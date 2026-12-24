@@ -14,24 +14,21 @@
   {% set page_title = '{} ({})'.format(page_title, 'up-and-coming') %}
 {% endif %}
 
+{% from "macros/desk.html" import desk %}
 {% from "macros/filter.html" import filter_bar %}
 {% from "macros/navigation.html" import pagination %}
-{% from "macros/repository.html" import repository %}
+{% from "macros/suspect.html" import empty_wall, walls %}
 
 {% block body %}
-  <section class="page-section" id="gh-entries">
-    <div class="page-intro">
-      <h1 class="page-heading">Top Repositories</h1>
-      <p class="page-subheading">{{ page_title }}</p>
-    </div>
+  {% set f_args = {} %}
+  {% for key in ['lang', 'status', 'term', 'awesome'] if request.args.get(key) %}
+    {% do f_args.update({key: request.args.get(key)}) %}
+  {% endfor %}
+  {% set clean_url = url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by=filter_worth_by) %}
 
-    {% set f_args = {} %}
-    {% for key in ['lang', 'status', 'term', 'awesome'] if request.args.get(key) %}
-      {% do f_args.update({key: request.args.get(key)}) %}
-    {% endfor %}
-    {% set clean_url = url_for('repo_rating.top', sort_by=sort_by, page=1, filter_worth_by=filter_worth_by) %}
-
-    {% call filter_bar(
+  <div class="container">
+    {{ filter_bar(
+      '%d %s %s'|format(repos.total, 'proven' if filter_worth_by == 'solid' else 'up-and-coming', 'repository' if repos.total == 1 else 'repositories'),
       url_for('repo_rating.top', sort_by='__sort_by__', filter_worth_by='__filter_worth_by__', page=1, topic=topic),
       repos.total, total, languages, [
         ('filter_worth_by', 'Track record', filter_worth_by, [
@@ -42,35 +39,21 @@
         ('sort_by', 'Sort', sort_by if sort_by in ('momentum', 'stars') else 'wanted', [
           ('wanted', 'Wanted', 'worth, then activity per star'), ('momentum', 'Activity', 'last measurement'), ('stars', 'Stars', '')
         ])
-      ]
-    ) %}
-      {% if topic %}
-        <a class="filter-chip" href="{{ clean_url }}{{ '?' ~ f_args|urlencode if f_args }}" title="Clear topic filter">#{{ topic }} <span aria-hidden="true">&times;</span></a>
-      {% endif %}
+      ],
+      topic=(topic, clean_url ~ ('?' ~ f_args|urlencode if f_args else '')) if topic else None, has_hats=True
+    ) }}
+  </div>
+
+  {% if rows %}
+    {% call walls(rows, case_url, rule, picked=case.name, caption='Height: activity rank. Width: stars. Hat: language. Mask: your rating.') %}
+      {{ desk(case.repo, checks, rule, config.REPOSITORY_WORTH_MAX, case.number, case.attitude, on_list=True, logged_in=g.user) }}
     {% endcall %}
+  {% else %}
+    {{ empty_wall(rule, clean_url if f_args or topic else None) }}
+  {% endif %}
+{% endblock %}
 
-    {% if repos.items %}
-      <ul class="repo-grid">
-        {% for (repo, attitude, velocity) in repos.items %}
-          {% call(repo) repository(repo, attitude, trends.get(repo.id), (repos.page - 1) * repos.per_page + loop.index) %}
-            {% if velocity and velocity >= 0.1 %}
-              <span class="repo-activity" title="Activity score of the last measurement">activity {{ velocity|round(1) }}</span>
-            {% endif %}
-          {% endcall %}
-        {% endfor %}
-      </ul>
-    {% else %}
-      <div class="empty-state">
-        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <p>No entries found</p>
-        {% if f_args or topic %}
-          <span class="empty-state-sub">No repositories matched the current search or filter criteria.</span>
-          <a href="{{ clean_url }}" class="btn btn-ghost btn-sm">Clear all filters</a>
-        {% endif %}
-      </div>
-    {% endif %}
-  </section>
-
+{% block pagination %}
   {{
     pagination(
       repos, lang=request.args.get('lang'), status=request.args.get('status'),

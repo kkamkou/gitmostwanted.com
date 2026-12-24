@@ -1,4 +1,5 @@
 from datetime import datetime
+from urllib.parse import urlparse
 
 from flask import abort, Blueprint, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import IntegrityError
@@ -6,11 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from gitmostwanted.app import app, db, log
 from gitmostwanted.lib import worth
 from gitmostwanted.lib.awesome import is_awesome_list
-from gitmostwanted.lib.chart import timeline
+from gitmostwanted.lib.chart import checks, timeline
 from gitmostwanted.lib.github import api
 from gitmostwanted.lib.regex import RepoFullName
 from gitmostwanted.lib.url import is_same_host
 from gitmostwanted.models.repo import Repo, RepoMean, RepoTopics
+from gitmostwanted.models.user import UserAttitude
 
 repo_information = Blueprint('repo_information', __name__)
 
@@ -27,12 +29,8 @@ def details(full_name):
     if not repo:
         return abort(404)
 
-    means = RepoMean.query.filter(RepoMean.repo_id == repo.id).order_by(RepoMean.created_at).all()
-    ranks = [m.percentile for m in means]
-    steps = [
-        (m.created_at, m.percentile, worth.worth_step(ranks[:i + 1])) for i, m in enumerate(means)
-    ][-worth.BASELINE:]
-
+    means = RepoMean.history(repo.id)
+    rating = db.session.get(UserAttitude, (g.user.id, repo.id)) if g.user else None
     is_raw = request.args.get('chart') == 'raw'
     points = [
         (m.created_at, v) for m in means
@@ -40,10 +38,19 @@ def details(full_name):
     ]
 
     return render_template(
-        'repository/details.html', entry=repo, rule=worth, steps=steps, is_raw=is_raw,
+        'repository/details.html', entry=repo, rule=worth, means=means, is_raw=is_raw,
+        checks=checks(means, is_raw), attitude=rating.attitude if rating else None,
         chart=timeline(points, None if is_raw else 100) if len(points) > 1 else None,
-        similar=repo.similar() if repo.topics else []
+        similar=repo.similar() if repo.topics else [], back=url_back()
     )
+
+
+def url_back():
+    """The list on this site the visitor came from, if there is one."""
+    url = request.referrer
+    if not url or not is_same_host(url, request.host):
+        return None
+    return None if urlparse(url).path.startswith(('/repository/', '/static/')) else url
 
 
 @repo_information.route('/repository', methods=['POST'])

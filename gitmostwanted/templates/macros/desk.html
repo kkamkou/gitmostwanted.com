@@ -1,0 +1,99 @@
+{% from "macros/suspect.html" import suspect_icon %}
+
+{% set stamps = {'promising': 'Wanted', 'new': 'New case', 'hopeless': 'Cold case', 'deleted': 'Case closed'} %}
+
+{#
+  The case file and its stacks of paper. `checks` are the newest 12 (gitmostwanted.lib.chart.checks):
+    value   0-100 rank, or the raw score; None means no signal
+    height  0-100, the height of the stack (equals value for the rank)
+    step    1, 0 or -1, how the worth moved
+    before  the previous rank, only if this one is much lower, otherwise None
+  `rule` is gitmostwanted.lib.worth. `on_list` is False on the repository page.
+#}
+{% macro desk(repo, checks, rule, worth_max, number=None, attitude=None, is_raw=False, on_list=False, logged_in=True) -%}
+  {% set owner, name = repo.full_name.split('/', 1) if '/' in repo.full_name else ('', repo.full_name) %}
+  {% set details = url_for('repo_information.details', full_name=repo.full_name) %}
+  <section class="desk" id="case" tabindex="-1" aria-label="Case file of {{ repo.full_name }}">
+    <div class="desk-scene">
+      <article class="case {{ 'case-long' if name|length > 22 }}">
+        <span class="case-tab">{{ name }}</span>
+        <div class="case-photo" aria-hidden="true">{{ suspect_icon('head', repo.language, repo.id, attitude) }}</div>
+        <i class="case-clip" aria-hidden="true"></i>
+        <div class="case-sheet">
+          <p class="case-number">{% if number %}CASE No. {{ number }}{% else %}CASE FILE{% endif %}<br>{% if repo.checked_at %}Checked {{ repo.checked_at.strftime('%-d %b %Y') }}{% endif %}</p>
+          {% if stamps.get(repo.status) %}<p class="case-stamp">{{ stamps[repo.status] }}</p>{% endif %}
+          <{{ 'h2' if on_list else 'h1' }} class="case-name" style="--len: {{ [name|length, owner|length + 1, 8]|max }}">{% if owner %}<span>{{ owner }}/</span>{% endif %}<b>{{ name }}</b></{{ 'h2' if on_list else 'h1' }}>
+          <p class="case-about">{{ repo.description or 'No description provided.' }}</p>
+          {% if repo.topics %}
+            <p class="case-topics">{% for topic in repo.topics[:3] %}<a href="{{ url_for('repo_rating.top', topic=topic.title) }}">#{{ topic.title }}</a> {% endfor %}</p>
+          {% endif %}
+          <dl class="case-facts">
+            <div><dt>Worth</dt><dd>{{ repo.worth }} of {{ worth_max }}</dd></div>
+            {% if repo.stargazers_count %}
+              <div><dt>Stars</dt><dd>{{ repo.stargazers_count|number_humanize }}</dd></div>
+              <div><dt>Forks</dt><dd>{{ repo.forks_count|number_humanize }}</dd></div>
+              <div><dt>Watchers</dt><dd>{{ repo.subscribers_count|number_humanize }}</dd></div>
+            {% endif %}
+            <div><dt>Language</dt><dd>{{ repo.language or 'Polyglot' }}</dd></div>
+            {% if repo.license and not on_list %}<div><dt>License</dt><dd>{{ repo.license }}</dd></div>{% endif %}
+          </dl>
+          {% if logged_in %}
+            <div class="case-rating" role="group" aria-label="Repository rating">
+              {% for value, text in (('like', 'Like'), ('neutral', 'Not sure'), ('dislike', 'Not for me')) %}
+                <a href="{{ url_for('user_attitude.change', repo_id=repo.id, attitude=value) }}" data-active-class="active-{{ value }}"
+                   class="attitude {{ 'active-' ~ value if attitude == value else 'secondary' }}">{{ text }}</a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="case-rating"><a href="{{ url_for('user_oauth.login', next=details) }}">Log in to rate</a></div>
+          {% endif %}
+          <div class="case-actions">
+            <a class="is-main" href="{{ repo.html_url }}" target="_blank" rel="noopener">Open on GitHub</a>
+            {% if on_list %}<a href="{{ details }}">Analytics</a>
+            {% else %}<button type="button" data-copy-link><span aria-live="polite">Copy link</span></button>{% endif %}
+          </div>
+          {% if not is_raw and checks %}
+            <p class="case-marks"><b>Red marks on a stack:</b><br>{{ rule.GAIN }} and up gains worth,<br>under {{ rule.HOPELESS }} loses worth.</p>
+          {% endif %}
+        </div>
+      </article>
+
+      <div class="evidence">
+        <div class="evidence-switch" role="group" aria-label="Chart type">
+          <a href="{{ details }}#case" {% if not is_raw %}class="active" aria-current="true"{% endif %}>Rank</a>
+          <a href="{{ url_for('repo_information.details', full_name=repo.full_name, chart='raw') }}#case" rel="nofollow" {% if is_raw %}class="active" aria-current="true"{% endif %}>Raw score</a>
+        </div>
+        {% if checks %}
+          <div class="stacks-scroll">
+          <ol class="stacks" aria-label="{{ 'Raw score' if is_raw else 'Rank' }} at the last {{ checks|length }} checks">
+            {% for c in checks %}
+              {% set edge = loop.first or loop.last %}
+              {% set slot = loop.index0 %}
+              {% set lost = c.step < 0 and not is_raw %}
+              {% set text = '?' if c.value is none else ('%.1f' if is_raw and c.value < 100 else '%.0f')|format(c.value) %}
+              <li class="stack {{ 'is-loss' if lost }} {{ 'is-empty' if c.value is none }}" tabindex="0"
+                  style="--v: {{ c.height|round(1) if c.value is not none else 0 }}; --body: {{ 8 + slot % 2 if lost else slot * 3 % 8 }}">
+                {% if c.value is not none %}
+                  <i class="stack-body"></i>
+                  {% if not is_raw %}
+                    {% for mark in (rule.HOPELESS, rule.GAIN) if c.value > mark %}<i class="stack-mark" style="--q: {{ mark }}">{% if edge %}<b>{{ mark }}</b>{% endif %}</i>{% endfor %}
+                  {% endif %}
+                  <i class="stack-top"></i>
+                {% endif %}
+                <span class="note note-{{ 13 if c.value is none else 12 if lost else 6 if c.before is not none else (slot if slot != 6 else 11) }}">
+                  <b class="{{ 'note-wide' if text|length > (1 if lost else 2) }}">{{ text }}{% if lost %}<small>?!</small>{% endif %}</b>
+                  {% if c.before is not none and not lost %}<s>{{ '%.0f'|format(c.before) }}</s>{% endif %}
+                </span>
+                <span class="stack-day">{{ c.day.strftime('%b') }}</span>
+                <span class="stack-tip" role="note"><b>{{ c.day.strftime('%B %Y') }}: {{ 'no signal' if c.value is none else ('score ' if is_raw else 'rank ') ~ text }}</b><br>{{ 'gained 1 worth' if c.step > 0 else 'lost 1 worth' if c.step < 0 else 'worth did not change' }}</span>
+              </li>
+            {% endfor %}
+          </ol>
+          </div>
+        {% else %}
+          <p class="evidence-none">Not checked yet. The first stack appears after the next monthly check.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{%- endmacro %}

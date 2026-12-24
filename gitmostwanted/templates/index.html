@@ -1,57 +1,39 @@
 {% extends "layout.html" %}
 
-{% if rng in ['week', 'month', 'quarter', 'year'] %}
-  {% set page_title = 'Trending ({})'.format(rng) %}
-{% else %}
-  {% set page_title = 'Trending' %}
-{% endif %}
+{% set page_title = 'Trending ({})'.format(rng) %}
 
+{% from "macros/desk.html" import desk %}
 {% from "macros/filter.html" import filter_bar %}
-{% from "macros/repository.html" import repository %}
+{% from "macros/suspect.html" import empty_wall, walls %}
 
 {% block body %}
   {% set f_lang = request.args.get('lang') or None %}
   {% set f_status = request.args.get('status') or None %}
   {% set f_mature = request.args.get('mature') or None %}
   {% set f_term = request.args.get('term') or None %}
+  {% set clean_url = url_for('repo_trending.list_by_range', rng=rng) %}
 
-  <section class="page-section" id="gh-entries">
-    <div class="page-intro">
-      <h1 class="page-heading">Trending Repositories</h1>
-      <p class="page-subheading">Most active GitHub projects over the past {{ rng }}</p>
-    </div>
-
+  <div class="container">
     {% call filter_bar(
-      url_for('repo_trending.list_by_range', rng=rng), entries|length, total, languages,
+      'Most active this ' ~ rng, clean_url, found, total, languages,
       [('mature', 'Age', '1' if request.args.get('mature') else '', [('', 'Any', ''), ('1', '3+ months', '')])]
     ) %}
-      <div class="segmented-control" role="tablist" aria-label="Trending time range">
+      <div class="segmented-control" role="group" aria-label="Trending time range">
         {% for r in ['week', 'month', 'quarter', 'year'] %}
-          <a class="seg-item {{ 'active' if rng == r }}"
+          <a class="seg-item {{ 'active' if rng == r }}" {{ 'aria-current=true' if rng == r }}
              href="{{ url_for('repo_trending.list_by_range', rng=r, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
             {{ r|capitalize() }}
           </a>
         {% endfor %}
       </div>
     {% endcall %}
+  </div>
 
-    <ul class="repo-grid">
-      {% for (entry, attitude) in entries %}
-        {% call(repo) repository(entry.repo, attitude, trends.get(entry.id), loop.index) %}
-          <span class="delta-badge" title="Activity score in the past {{ rng }}: stars, forks, issues, commits, releases"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg> {{ entry.cnt_watch|number_humanize }}</span>
-        {% endcall %}
-      {% else %}
-        <li class="empty-state-item">
-          <div class="empty-state">
-            <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
-            <p>No entries found</p>
-            {% if f_lang or f_status or f_mature or f_term %}
-              <span class="empty-state-sub">No trending repositories matched the current search or filter criteria.</span>
-              <a href="{{ url_for('repo_trending.list_by_range', rng=rng) }}" class="btn btn-ghost btn-sm">Clear all filters</a>
-            {% endif %}
-          </div>
-        </li>
-      {% endfor %}
-    </ul>
-  </section>
+  {% if rows %}
+    {% call walls(rows, case_url, units=units, picked=case.name, caption='Height: stars, forks, issues, commits and releases in the past %s. Width: stars. Hat: language. Mask: your rating.'|format(rng)) %}
+      {{ desk(case.repo, checks, rule, config.REPOSITORY_WORTH_MAX, case.number, case.attitude, on_list=True, logged_in=g.user) if case }}
+    {% endcall %}
+  {% else %}
+    {{ empty_wall(clear_url=clean_url if f_lang or f_status or f_mature or f_term else None) }}
+  {% endif %}
 {% endblock %}

@@ -1,50 +1,52 @@
-<div class="rate" id="rate">
+<div class="container rate" id="rate">
   <div class="rate-progress">
-    <progress max="{{ repos.items|length }}" value="0" aria-label="Rated in this batch"></progress>
-    <span><b data-rate-done>0</b> of {{ repos.items|length }} rated</span>
+    <progress max="{{ people|length }}" value="0" aria-label="Rated in this batch"></progress>
+    <span><b data-rate-done>0</b> of {{ people|length }} rated</span>
   </div>
 
-  <div aria-live="polite">
-    {% for (repo, _) in repos.items %}
+  <div class="rate-cards" aria-live="polite">
+    {% for person in people %}
+      {% set repo = person.repo %}
       <article class="rate-card" data-url="{{ url_for('user_attitude.remove', repo_id=repo.id) }}"
                data-name="{{ repo.full_name }}" {{ 'hidden' if not loop.first }}>
-        <h2 class="rate-title">{{ full_name(repo.full_name) }}</h2>
-        <p>{{ repo.description or 'No description provided.' }}</p>
-        {{ topic_links(repo.topics[:8]) if repo.topics }}
-        <div class="rate-facts">
-          <div class="fact"><b>{{ repo.worth }} of {{ config.REPOSITORY_WORTH_MAX }}</b><span>worth</span></div>
-          <div class="fact"><b>{{ repo.stargazers_count|number_humanize }}</b><span>stars</span></div>
-          <div class="fact"><b>{{ repo.language or 'Polyglot' }}</b><span>language</span></div>
-          {% if trends.get(repo.id)|sparkline %}
-            <div class="rate-trend"><span>Activity rank, last {{ trends[repo.id]|length }} checks</span>{{ trend_line(trends[repo.id]) }}</div>
-          {% endif %}
-        </div>
-        <div class="rate-links">
-          <a href="{{ repo.html_url }}" target="_blank" rel="noopener" data-key="o"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg> Open on GitHub <kbd aria-hidden="true">O</kbd></a>
-          <a href="{{ url_for('repo_information.details', full_name=repo.full_name) }}" target="_blank" data-key="a"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg> Analytics <kbd aria-hidden="true">A</kbd></a>
+        <div class="rate-wall">{{ line_up([person], rule=rule, label=repo.full_name) }}</div>
+        <div class="rate-info">
+          <h2 class="rate-title">{{ full_name(repo.full_name) }}</h2>
+          <p>{{ repo.description or 'No description provided.' }}</p>
+          {{ topic_links(repo.topics[:8]) if repo.topics }}
+          <div class="rate-facts">
+            <div class="fact"><b>{{ repo.worth }} of {{ config.REPOSITORY_WORTH_MAX }}</b><span>worth</span></div>
+            <div class="fact"><b>{{ repo.stargazers_count|number_humanize }}</b><span>stars</span></div>
+            <div class="fact"><b>{{ repo.language or 'Polyglot' }}</b><span>language</span></div>
+            {% if person.rank is not none %}<div class="fact"><b>{{ '%.0f'|format(person.rank) }}</b><span>activity rank</span></div>{% endif %}
+          </div>
+          <div class="rate-links">
+            <a class="btn" href="{{ repo.html_url }}" target="_blank" rel="noopener" data-key="o"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg> Open on GitHub <kbd aria-hidden="true">O</kbd></a>
+            <a class="btn" href="{{ url_for('repo_information.details', full_name=repo.full_name) }}" target="_blank" data-key="a">Analytics <kbd aria-hidden="true">A</kbd></a>
+          </div>
         </div>
       </article>
     {% endfor %}
 
-    <div class="empty-state" data-rate-end hidden>
-      <p>{{ repos.items|length }} {{ 'repository' if repos.items|length == 1 else 'repositories' }} rated</p>
+    <div class="rate-end" data-rate-end hidden>
+      <h2>{{ people|length }} {{ 'repository' if people|length == 1 else 'repositories' }} rated</h2>
       <a href="{{ request.full_path }}" class="btn btn-primary">{{ 'Next batch' if repos.pages > 1 else 'Done' }}</a>
     </div>
   </div>
 
   <div class="rate-actions">
-    <button type="button" class="rate-btn rate-dislike" data-rate="dislike" aria-keyshortcuts="ArrowLeft">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>
+    <button type="button" class="rate-btn" data-rate="dislike" aria-keyshortcuts="ArrowLeft">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>
       <span>Not for me</span>
       <kbd aria-hidden="true">&larr;</kbd>
     </button>
-    <button type="button" class="rate-btn rate-neutral" data-rate="neutral" aria-keyshortcuts="ArrowDown">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    <button type="button" class="rate-btn" data-rate="neutral" aria-keyshortcuts="ArrowDown">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
       <span>Not sure</span>
       <kbd aria-hidden="true">&darr;</kbd>
     </button>
     <button type="button" class="rate-btn rate-like" data-rate="like" aria-keyshortcuts="ArrowRight">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
       <span>Like</span>
       <kbd aria-hidden="true">&rarr;</kbd>
     </button>
@@ -52,7 +54,7 @@
 
   <div class="rate-footer">
     <span data-rate-next></span>
-    <button type="button" class="btn btn-ghost btn-sm" data-rate-undo aria-keyshortcuts="z" hidden>
+    <button type="button" class="rate-undo" data-rate-undo aria-keyshortcuts="z" hidden>
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
       <span></span> <kbd aria-hidden="true">Z</kbd>
     </button>

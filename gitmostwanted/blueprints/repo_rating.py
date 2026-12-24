@@ -3,6 +3,8 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.sql import func
 
 from gitmostwanted.app import app, db
+from gitmostwanted.lib import line_up, worth
+from gitmostwanted.lib.chart import checks
 from gitmostwanted.models.repo import Repo, RepoMean, RepoTopics
 from gitmostwanted.models.user import UserAttitude
 
@@ -78,8 +80,19 @@ def top(page, sort_by, filter_worth_by, topic=None):
     if entries.pages and entries.pages < entries.page:
         return top(entries.pages, sort_by, filter_worth_by, topic=topic)
 
+    trends = RepoMean.trends([repo.id for repo, *_ in entries.items])
+    people = [
+        line_up.suspect(
+            repo, attitude, (entries.page - 1) * entries.per_page + i,
+            trends.get(repo.id, [None])[-1],
+            hint='activity {}'.format(round(value, 1)) if value and value >= 0.1 else None
+        ) for i, (repo, attitude, value) in enumerate(entries.items, 1)
+    ]
+    case = line_up.picked(people, people[0] if people else None)
+
     return render_template(
-        'repository/top.html', languages=languages, total=total,
-        trends=RepoMean.trends([repo.id for repo, *_ in entries.items]),
+        'repository/top.html', languages=languages, total=total, rule=worth,
+        rows=line_up.rows(people), case=case, case_url=line_up.case_url,
+        checks=checks(RepoMean.history(case['repo'].id)) if case else [],
         repos=entries, sort_by=sort_by, filter_worth_by=filter_worth_by, topic=topic
     )

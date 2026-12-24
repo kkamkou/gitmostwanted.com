@@ -168,6 +168,11 @@ class RepoMean(db.Model):
     percentile = db.Column(db.Float(), nullable=True)
 
     @classmethod
+    def history(cls, repo_id: int) -> list:
+        """All measurements of a repository, oldest first."""
+        return cls.query.filter(cls.repo_id == repo_id).order_by(cls.created_at).all()
+
+    @classmethod
     def trends(cls, repo_ids: list) -> dict:
         """The percentiles of the last BASELINE measurements by repository, oldest first."""
         trends = defaultdict(list)

@@ -3,9 +3,11 @@
 {% set titles = {'like': 'Liked', 'neutral': 'Not sure', 'dislike': 'Not for me'} %}
 {% set page_title = 'Your radar ({})'.format(titles[attitude]|lower) if attitude else 'Rate repositories' %}
 
+{% from "macros/desk.html" import desk %}
 {% from "macros/filter.html" import filter_bar %}
 {% from "macros/navigation.html" import pagination %}
-{% from "macros/repository.html" import full_name, lang_badge, repository, topic_links, trend_line %}
+{% from "macros/repository.html" import full_name, topic_links %}
+{% from "macros/suspect.html" import empty_wall, line_up, walls %}
 
 {% block body %}
   {% set f_lang = request.args.get('lang') or None %}
@@ -13,51 +15,41 @@
   {% set f_mature = request.args.get('mature') or None %}
   {% set f_term = request.args.get('term') or None %}
   {% set clean_url = url_for('user_attitude.list_attitude', attitude=attitude) if attitude else url_for('user_attitude.list_unchecked') %}
+  {% set headings = {'like': 'you like', 'neutral': 'you are not sure about', 'dislike': 'not for you'} %}
 
-  <section class="page-section" id="gh-entries">
-    <div class="page-intro">
-      <h1 class="page-heading">Your radar</h1>
-      <p class="page-subheading">Rate repositories to build a personal list worth sharing</p>
-    </div>
-
+  <div class="container">
     {% call filter_bar(
+      '%d %s %s'|format(repos.total, 'repository' if repos.total == 1 else 'repositories', headings[attitude]) if attitude else 'Do you recognise this repository?',
       clean_url, repos.total, repos.total, languages,
       [('mature', 'Age', '1' if request.args.get('mature') else '', [('', 'Any', ''), ('1', '3+ months', '')])]
     ) %}
       <div class="segmented-control" role="group" aria-label="Filter by rating">
-        <a class="seg-item {{ 'active' if not attitude }}"
+        <a class="seg-item {{ 'active' if not attitude }}" {{ 'aria-current=true' if not attitude }}
            href="{{ url_for('user_attitude.list_unchecked', lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
           New
         </a>
         {% for value, title in titles.items() %}
-          <a class="seg-item {{ 'active' if attitude == value }}"
+          <a class="seg-item {{ 'active' if attitude == value }}" {{ 'aria-current=true' if attitude == value }}
              href="{{ url_for('user_attitude.list_attitude', attitude=value, lang=f_lang, status=f_status, mature=f_mature, term=f_term) }}">
             {{ title }}
           </a>
         {% endfor %}
       </div>
     {% endcall %}
+  </div>
 
-    {% if repos.items and not attitude %}
-      {% include 'repository/rate.html' %}
-    {% elif repos.items %}
-      <ul class="repo-grid">
-        {% for (repo, attitude) in repos.items %}
-          {{ repository(repo, attitude, trends.get(repo.id)) }}
-        {% endfor %}
-      </ul>
-    {% else %}
-      <div class="empty-state">
-        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-        <p>No entries found</p>
-        {% if f_lang or f_status or f_mature or f_term %}
-          <span class="empty-state-sub">No repositories matched the current search or filter criteria.</span>
-          <a href="{{ clean_url }}" class="btn btn-ghost btn-sm">Clear all filters</a>
-        {% endif %}
-      </div>
-    {% endif %}
-  </section>
+  {% if rows and not attitude %}
+    {% include 'repository/rate.html' %}
+  {% elif rows %}
+    {% call walls(rows, case_url, rule, picked=case.name, caption='Height: activity rank. Width: stars. Hat: language. Mask: your rating.') %}
+      {{ desk(case.repo, checks, rule, config.REPOSITORY_WORTH_MAX, case.number, case.attitude, on_list=True) if case }}
+    {% endcall %}
+  {% else %}
+    {{ empty_wall(rule, clean_url if f_lang or f_status or f_mature or f_term else None) }}
+  {% endif %}
+{% endblock %}
 
+{% block pagination %}
   {{
     pagination(
       repos, lang=request.args.get('lang'), status=request.args.get('status'),

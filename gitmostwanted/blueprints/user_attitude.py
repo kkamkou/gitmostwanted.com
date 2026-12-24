@@ -2,6 +2,8 @@ from flask import abort, Blueprint, g, jsonify, render_template, request
 from sqlalchemy.orm import selectinload
 
 from gitmostwanted.app import db
+from gitmostwanted.lib import line_up, worth
+from gitmostwanted.lib.chart import checks
 from gitmostwanted.models.repo import Repo, RepoMean
 from gitmostwanted.models.user import UserAttitude
 
@@ -72,7 +74,18 @@ def list_by_attitude(attitude, page):
     if entries.pages and entries.pages < entries.page:
         return list_by_attitude(attitude, entries.pages)
 
+    trends = RepoMean.trends([repo.id for repo, _ in entries.items])
+    people = [
+        line_up.suspect(
+            repo, value, (entries.page - 1) * entries.per_page + i if attitude else '?',
+            trends.get(repo.id, [None])[-1]
+        ) for i, (repo, value) in enumerate(entries.items, 1)
+    ]
+    case = line_up.picked(people) if attitude else None
+
     return render_template(
-        'repository/attitude.html', repos=entries, attitude=attitude,
-        languages=languages, trends=RepoMean.trends([repo.id for repo, _ in entries.items])
+        'repository/attitude.html', repos=entries, attitude=attitude, languages=languages,
+        rule=worth, rows=line_up.rows(people), people=people, case=case,
+        case_url=line_up.case_url,
+        checks=checks(RepoMean.history(case['repo'].id)) if case else []
     )

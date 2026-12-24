@@ -3,6 +3,7 @@
 
   var csrfMeta = document.querySelector('meta[name="csrf-token"]');
   var narrow = window.matchMedia('(max-width: 768px)');
+  var opener = null;
 
   function saveRating(url, method) {
     return fetch(url, {
@@ -233,6 +234,72 @@
     render();
   }
 
+  function rateCase(link) {
+    if (!link.classList.contains('secondary')) {
+      return;
+    }
+    // looked up now, another case can be open when the rating is saved
+    var icons = document.querySelectorAll('.case-photo [data-mask], .suspect.is-picked [data-mask]');
+    saveRating(link.getAttribute('href'), 'POST').then(function () {
+      link.parentElement.querySelectorAll('a.attitude').forEach(function (sib) {
+        sib.classList.remove('active-like', 'active-neutral', 'active-dislike');
+        sib.classList.add('secondary');
+      });
+      link.classList.remove('secondary');
+      link.classList.add(link.dataset.activeClass);
+      icons.forEach(function (icon) {
+        icon.dataset.mask = link.dataset.activeClass.replace('active-', '');
+      });
+    }, ratingFailed);
+  }
+
+  // the case file is replaced in place, without scripts the links load the same page
+  function initCases(box) {
+    var lastCase = 0;
+
+    function show(url, isNew) {
+      var current = ++lastCase;
+      fetch(url, { credentials: 'same-origin' })
+        .then(function (res) { return res.ok ? res.text() : Promise.reject(); })
+        .then(function (html) {
+          if (current !== lastCase) {
+            return;
+          }
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var picked = doc.querySelector('.suspect.is-picked a');
+          box.innerHTML = doc.querySelector('[data-case]').innerHTML;
+          document.querySelectorAll('.suspect').forEach(function (suspect) {
+            suspect.classList.toggle('is-picked', Boolean(picked) &&
+              suspect.querySelector('a').getAttribute('href') === picked.getAttribute('href'));
+          });
+          if (isNew) {
+            history.pushState(null, '', url);
+            goToCase();
+          }
+        })
+        .catch(function () { window.location.assign(url); });
+    }
+
+    function goToCase() {
+      box.firstElementChild.focus({ preventScroll: true });
+      box.scrollIntoView();
+    }
+
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('.suspect a');
+      if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+        return;
+      }
+      e.preventDefault();
+      if (link.closest('.is-picked')) {
+        goToCase();
+      } else {
+        show(link.href, true);
+      }
+    });
+    window.addEventListener('popstate', function () { show(window.location.href, false); });
+  }
+
   function openModal(modalId) {
     var modal = document.getElementById(modalId);
     if (!modal) {
@@ -241,10 +308,8 @@
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    var input = modal.querySelector('input.form-input');
-    if (input) {
-      input.focus();
-    }
+    opener = document.activeElement;
+    (modal.querySelector('input.form-input') || modal.querySelector('[data-modal-close]')).focus();
   }
 
   function closeModal(modal) {
@@ -255,6 +320,9 @@
     modal.setAttribute('aria-hidden', 'true');
     if (!document.querySelector('.modal-backdrop.open')) {
       document.body.style.overflow = '';
+    }
+    if (opener) {
+      opener.focus();
     }
   }
 
@@ -297,28 +365,13 @@
     document.querySelectorAll('form.filter-bar').forEach(initFilters);
     document.querySelectorAll('#rate').forEach(initRating);
 
+    document.querySelectorAll('[data-case]').forEach(initCases);
+
     document.querySelectorAll('[data-copy-link]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         navigator.clipboard.writeText(window.location.origin + window.location.pathname).then(function () {
           btn.querySelector('span').textContent = 'Copied';
         }, function () { showError('The link could not be copied.'); });
-      });
-    });
-
-    document.querySelectorAll('a.attitude').forEach(function (link) {
-      link.addEventListener('click', function (e) {
-        e.preventDefault();
-        if (!link.classList.contains('secondary')) {
-          return;
-        }
-        saveRating(link.getAttribute('href'), 'POST').then(function () {
-          link.parentElement.querySelectorAll('a.attitude').forEach(function (sib) {
-            sib.classList.remove('active-like', 'active-neutral', 'active-dislike');
-            sib.classList.add('secondary');
-          });
-          link.classList.remove('secondary');
-          link.classList.add(link.getAttribute('data-active-class'));
-        }, ratingFailed);
       });
     });
 
@@ -334,6 +387,12 @@
     });
 
     document.addEventListener('click', function (e) {
+      var rating = e.target.closest('a.attitude');
+      if (rating) {
+        e.preventDefault();
+        rateCase(rating);
+        return;
+      }
       var closeBtn = e.target.closest('[data-modal-close]');
       if (closeBtn) {
         closeModal(closeBtn.closest('.modal-backdrop'));
