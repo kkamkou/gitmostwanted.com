@@ -16,7 +16,7 @@ services:
       start_period: 10s
 
   gmw_redis:
-    image: redis:latest
+    image: redis:7.4
     restart: unless-stopped
 
   gmw_web:

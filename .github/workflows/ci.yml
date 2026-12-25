@@ -54,7 +54,7 @@ jobs:
         run: |
           mkdir /tmp/output
           mv -t /tmp/output alembic.ini requirements.txt Dockerfile gitmostwanted migration scripts \
-            celeryconfig.py docker-compose.yml docker-compose-persistent.yml entrypoint.sh
+            celeryconfig.py entrypoint.sh
           echo "${GITHUB_SHA::7}" > /tmp/output/github.sha
 
       - uses: actions/upload-artifact@v4
@@ -83,8 +83,14 @@ jobs:
       - name: known_hosts update
         run: echo "${{secrets.KNOWN_HOSTS_ENTRY}}" >> ~/.ssh/known_hosts
 
+      # Paths are relative to the upload directory on the server. github.sha goes last:
+      # the server only publishes uploads that have it. How the containers run (images, passwords,
+      # networks) is configured on the server, not by the docker-compose files of this repository.
       - name: source-code upload
-        run: rsync -az --delete-after artifacts/ ${{secrets.SSH_LOGIN}}@88.198.242.237:/home/github_gitmostwanted/artifacts/${GITHUB_SHA::8}
+        run: |
+          DST="${{secrets.SSH_LOGIN}}@88.198.242.237:${GITHUB_SHA::8}"
+          rsync -rtz --delete-after --exclude=/github.sha artifacts/ "$DST/"
+          rsync -tz artifacts/github.sha "$DST/github.sha"
 
       - uses: geekyeggo/delete-artifact@v5
         with:
