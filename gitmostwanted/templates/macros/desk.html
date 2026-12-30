@@ -40,8 +40,8 @@
           {% if logged_in %}
             <div class="case-rating" role="group" aria-label="Repository rating">
               {% for value, text in (('like', 'Like'), ('neutral', 'Not sure'), ('dislike', 'Not for me')) %}
-                <a href="{{ url_for('user_attitude.change', repo_id=repo.id, attitude=value) }}" data-active-class="active-{{ value }}"
-                   class="attitude {{ 'active-' ~ value if attitude == value else 'secondary' }}">{{ text }}</a>
+                <button type="button" data-url="{{ url_for('user_attitude.change', repo_id=repo.id, attitude=value) }}" data-active-class="active-{{ value }}"
+                        class="attitude {{ 'active-' ~ value if attitude == value else 'secondary' }}" aria-pressed="{{ 'true' if attitude == value else 'false' }}">{{ text }}</button>
               {% endfor %}
             </div>
           {% else %}
@@ -91,7 +91,7 @@
           </ol>
           </div>
         {% else %}
-          <p class="evidence-none">Not checked yet. The first stack appears after the next monthly check.</p>
+          <p class="evidence-none">Not ranked yet. The first stack appears after the next monthly check.</p>
         {% endif %}
       </div>
     </div>

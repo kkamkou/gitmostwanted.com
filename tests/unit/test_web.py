@@ -306,6 +306,41 @@ class WebTestCase(TestCase):
     def test_huge_page_is_not_found(self):
         self.assertEqual(self.app.get('/top/wanted/solid/' + '9' * 20).status_code, 404)
 
+    def test_error_pages(self):
+        flask.g.pop('user', None)
+        res = self.app.get('/nosuch')
+        self.assertEqual(res.status_code, 404)
+        self.assertIn('Page not found', res.data.decode('utf-8'))
+
+        res = self.app.get('/unchecked/?lang=Go')
+        self.assertEqual(res.status_code, 403)
+        self.assertIn('/oauth/login?next=/unchecked/?lang%3DGo', res.data.decode('utf-8'))
+
+        res = self.app.get('/attitude/1/like')
+        self.assertEqual(res.status_code, 405)
+        self.assertIn('POST', res.headers['Allow'])
+
+    def test_error_page_of_a_crash_needs_no_database(self):
+        app.config['PROPAGATE_EXCEPTIONS'] = False
+        try:
+            with mock.patch.object(db.session, 'get', side_effect=RuntimeError('secret')):
+                with self.app.session_transaction() as sess:
+                    sess['user_id'] = 1
+                res = self.app.get('/')
+        finally:
+            app.config['PROPAGATE_EXCEPTIONS'] = None
+        self.assertEqual(res.status_code, 500)
+        self.assertIn('Internal Server Error</h1>', res.data.decode('utf-8'))
+        self.assertNotIn('secret', res.data.decode('utf-8'))
+
+    def test_login_asks_only_for_known_permissions(self):
+        for scope, expected in (('public_repo', 'public_repo'), ('repo,delete_repo', None)):
+            with mock.patch.object(
+                oauth.github, 'authorize_redirect', return_value='ok'
+            ) as fake:
+                self.app.get('/oauth/login', query_string={'scope': scope})
+            self.assertEqual(fake.call_args.kwargs['scope'], expected)
+
     def test_authorized_sync_without_permissions(self):
         with self.app as client:
             res, fake_task = self._authorized(client, 'user:email', sync=True)

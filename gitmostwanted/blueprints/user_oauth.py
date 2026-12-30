@@ -42,7 +42,8 @@ def logout():
 def login():
     return oauth.github.authorize_redirect(
         redirect_uri=url_for('user_oauth.authorized', next=url_next(), _external=True),
-        scope=request.args.get('scope')
+        # the link can come from anywhere, it must not ask the user for other permissions
+        scope='public_repo' if request.args.get('scope') == 'public_repo' else None
     )
 
 

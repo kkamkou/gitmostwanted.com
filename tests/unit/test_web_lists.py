@@ -102,7 +102,7 @@ class WebListsTestCase(TestCase):
         self.assertLess(body.index('/repository/org/three'), body.index('/repository/org/two'))
         self.assertNotIn('org/gone', body)
         self.assertIn('score 4.5', self._get('/repository/org/one?chart=raw'))
-        self.assertIn('Not checked yet', self._get('/repository/org/two'))
+        self.assertIn('Not ranked yet', self._get('/repository/org/two'))
         self.assertEqual(self.app.get('/repository/org/none').status_code, 404)
 
     def test_details_page_keeps_the_long_history(self):
@@ -136,6 +136,21 @@ class WebListsTestCase(TestCase):
         self.assertNotIn('attitude active-', self._get('/repository/org/one'))
         self.app.post('/attitude/1/neutral')
         self.assertIn('attitude active-neutral', self._get('/repository/org/one'))
+
+    def test_details_page_prefers_the_live_repository(self):
+        db.session.add_all([
+            repo(5, 'org/twice', status='deleted', description='old'),
+            repo(6, 'org/twice', description='live'),
+            repo(7, 'org/thrice', description='live'),
+            repo(8, 'org/thrice', status='deleted', description='old')
+        ])
+        db.session.commit()
+        for name in ('org/twice', 'org/thrice'):
+            self.assertIn('<p class="case-about">live</p>', self._get('/repository/' + name))
+
+    def test_empty_list(self):
+        self.assertIn('No repositories yet', self._get('/trending/year/'))
+        self.assertIn('No repositories matched', self._get('/trending/year/?term=x'))
 
     def _open_case(self, url):
         body = self._get(url)

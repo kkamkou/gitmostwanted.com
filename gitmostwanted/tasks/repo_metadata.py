@@ -15,12 +15,13 @@ def metadata_maturity(num_months):
     repos = db.session.query(RepoMean.repo_id, cnt).join(Repo)\
         .filter(Repo.mature.is_(False))\
         .group_by(RepoMean.repo_id)\
-        .having(cnt >= num_months)
+        .having(cnt >= num_months)\
+        .all()
     for (repo_id, cnt) in repos:
         db.session.query(Repo).filter(Repo.id == repo_id).update({Repo.mature: True})
         db.session.commit()
         log.info('{0} is marked as mature ({1})'.format(repo_id, cnt))
-    return repos.count()
+    return len(repos)
 
 
 def repo_update(repo: Repo, details: dict):

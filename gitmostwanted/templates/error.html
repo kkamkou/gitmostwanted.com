@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+
+{% set is_login = error.code == 403 and not g.user %}
+{% set page_title = 'Page not found' if error.code == 404 else 'Log in to continue' if is_login else error.name %}
+
+{% from "macros/suspect.html" import lost_hat %}
+
+{% block body %}
+  {{ lost_hat() }}
+  <div class="container empty-state">
+    <h1 class="page-heading">{{ page_title }}</h1>
+    <p>{{ 'Only this hat was left at the scene.' if error.code == 404 else 'This page needs an account.' if is_login else error.description }}</p>
+    {% if is_login %}
+      <a href="{{ url_for('user_oauth.login', next=request.full_path if request.method == 'GET') }}" class="btn btn-primary">Login via GitHub</a>
+    {% else %}
+      <a href="{{ url_for('repo_rating.top') }}" class="btn btn-primary">Explore Top repositories</a>
+    {% endif %}
+  </div>
+{% endblock %}

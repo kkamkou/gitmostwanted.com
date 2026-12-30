@@ -127,7 +127,10 @@ class Repo(db.Model):
 
     @classmethod
     def get_one_by_full_name(cls, name):
-        return cls.query.filter(cls.full_name == name).first()
+        # a recreated repository has a new id, the retired one can still hold the same name
+        return cls.query.filter(cls.full_name == name)\
+            .order_by(cls.status == 'deleted', cls.id.desc())\
+            .first()
 
 
 class RepoStars(db.Model):

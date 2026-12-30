@@ -100,7 +100,7 @@
 .suspect a:focus-visible { outline: 3px solid var(--fg); outline-offset: -3px; }
 .wall-foot { position: absolute; left: 24px; right: 24px; bottom: 9px; display: flex; justify-content: space-between; align-items: center; gap: 20px; color: var(--floor-text); font: 500 15px/1.3 Archivo; }
 .wall-key { display: flex; flex-wrap: wrap; gap: 4px 18px; white-space: nowrap; } .wall-key span { display: flex; gap: 6px; align-items: center; } .wall-key svg { width: 30px; height: 24px; --edge: var(--floor-text); }
-.suspect-icon { width: var(--size, 46px); overflow: visible; } .suspect-icon-head { aspect-ratio: 110 / 97; } .suspect-icon-hat { --band: var(--fg); }
+.suspect-icon { width: var(--size, 46px); overflow: visible; } .suspect-icon-head { aspect-ratio: 110 / 97; } .suspect-icon-hat, .profile-repos .suspect-icon { --band: var(--fg); }
 .suspect-icon-hat.hat-0 { aspect-ratio: 110 / 56; } .suspect-icon-hat.hat-1 { aspect-ratio: 110 / 45; } .suspect-icon-hat.hat-2 { aspect-ratio: 110 / 76; } .suspect-icon-hat.hat-3 { aspect-ratio: 110 / 58; } .suspect-icon-hat.hat-4 { aspect-ratio: 110 / 44.5; }
 .wall-first { position: relative; }
 /* a deeper floor, so that "Case file below" does not cover the caption */
@@ -114,7 +114,7 @@
   .line-up { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 34px; scrollbar-width: none; }
   .suspect { scroll-snap-align: start; }
   .wall-line b::after { display: none; }
-  .wall-scores .line-up { --side: 56px; }
+  .wall-scores .line-up { --side: 56px; } .wall-scores .wall-line b { font-size: 20px; }
   .wall-empty .line-up { justify-content: center; }
   .wall-foot { position: static; flex-wrap: wrap; padding: 10px 16px 14px; background: var(--floor-color); }
 }
@@ -146,12 +146,12 @@
 .case-facts div { display: flex; justify-content: space-between; gap: 1em; padding: calc(2 * var(--u)) 0; border-bottom: 1.5px solid #B9B39C; }
 .case-facts dd { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .case-rating, .case-actions { display: flex; margin-top: calc(12 * var(--u)); font: 700 calc(15 * var(--u))/1.35 Archivo; }
-.case-rating a, .case-actions a, .case-actions button { flex: auto; padding: calc(8 * var(--u)) calc(4 * var(--u)); border: calc(2 * var(--u)) solid var(--ink); background: none; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
-.case-rating a + a { margin-left: calc(-2 * var(--u)); }
+.case-rating > *, .case-actions > * { flex: auto; padding: calc(8 * var(--u)) calc(4 * var(--u)); border: calc(2 * var(--u)) solid var(--ink); background: none; color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.case-rating > * + * { margin-left: calc(-2 * var(--u)); }
 .case-rating .active-like { background: var(--mask-like); } .case-rating .active-neutral { background: var(--mask-neutral); } .case-rating .active-dislike { background: #A9B1AC; }
 .case-actions { gap: calc(8 * var(--u)); margin-top: calc(9 * var(--u)); }
 .case-actions .is-main { background: var(--ink); color: #fff; }
-.case-rating a:hover, .case-actions a:hover, .case-actions button:hover, .evidence-switch a:hover { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink); }
+.case-rating > :hover, .case-actions > :hover, .evidence-switch a:hover { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--ink); }
 .case-marks { margin-top: calc(11 * var(--u)) !important; font-size: calc(14.5 * var(--u)); } .case-marks b { color: var(--stamp); }
 :root[data-theme="dark"] .case-topics { color: #6E2C06; } :root[data-theme="dark"] .case-marks b { color: #8F1A0B; }
 .case-tab { position: absolute; left: calc(72 * var(--u)); top: calc(26 * var(--u)); width: calc(134 * var(--u)); transform: rotate(1.4deg); font: 700 calc(16 * var(--u))/1 "Courier Prime", monospace; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

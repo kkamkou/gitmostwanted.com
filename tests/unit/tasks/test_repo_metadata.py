@@ -1,11 +1,12 @@
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from unittest import TestCase, mock
 
 from sqlalchemy.exc import DataError
 
 from gitmostwanted.app import db
-from gitmostwanted.models.repo import Repo, RepoTopics
-from gitmostwanted.tasks.repo_metadata import metadata_erase, metadata_refresh
+from gitmostwanted.models.repo import Repo, RepoMean, RepoTopics
+from gitmostwanted.tasks.repo_metadata import \
+    metadata_erase, metadata_maturity, metadata_refresh
 
 
 class TasksRepoMetadataTestCase(TestCase):
@@ -26,6 +27,23 @@ class TasksRepoMetadataTestCase(TestCase):
         db.session.expire_all()
         self.assertIsNone(db.session.get(Repo, 15))
         self.assertIsNotNone(db.session.get(Repo, 16))
+        self._cleanup()
+
+    def test_maturity(self):
+        for repo_id, checks in ((17, 3), (18, 2)):
+            self._repo(repo_id)
+            for i in range(checks):
+                db.session.add(RepoMean(
+                    repo_id=repo_id, value=1, created_at=date.today() - timedelta(days=30 * i)
+                ))
+        db.session.commit()
+
+        self.assertEqual(metadata_maturity(3), 1)
+
+        db.session.expire_all()
+        self.assertTrue(db.session.get(Repo, 17).mature)
+        self.assertFalse(db.session.get(Repo, 18).mature)
+        RepoMean.query.delete()
         self._cleanup()
 
     def _repo(self, repo_id, **kwargs):

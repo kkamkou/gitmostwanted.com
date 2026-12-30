@@ -58,7 +58,7 @@
             <ol class="worth-steps">
               {% for c in checks %}
                 <li class="{{ 'is-gain' if c.step > 0 else 'is-loss' if c.step < 0 }}" title="{{ c.day.strftime('%-d %B %Y') }}: {{ 'no signal' if c.rank is none else 'rank %.0f'|format(c.rank) }}">
-                  <b>{{ '%+d'|format(c.step) if c.step else '0' }}</b><span>{{ c.day.strftime('%b') }}</span>
+                  <b>{{ '+1' if c.step > 0 else '&minus;1'|safe if c.step < 0 else '0' }}</b><span>{{ c.day.strftime('%b') }}</span>
                 </li>
               {% endfor %}
             </ol>

@@ -69,16 +69,21 @@
   </div>
 {%- endmacro %}
 
-{# nothing found: only a hat was left; `clear_url` is None when there are no filters to clear #}
-{% macro empty_wall(rule=None, clear_url=None) -%}
-  <section class="wall wall-empty">
+{# nobody on the wall, only a hat was left #}
+{% macro lost_hat(rule=None) -%}
+  <section class="wall wall-empty" aria-hidden="true">
     {{ wall_marks(rule) }}
     <div class="line-up">
       <div class="suspect"><a><svg class="lost-hat hat-0" aria-hidden="true"><use href="{{ sprite }}#hat-0"></use></svg></a></div>
     </div>
   </section>
+{%- endmacro %}
+
+{# nothing found; `clear_url` is None when there are no filters to clear #}
+{% macro empty_wall(rule=None, clear_url=None) -%}
+  {{ lost_hat(rule) }}
   <div class="container empty-state">
-    <h2>No repositories matched</h2>
+    <h2>{{ 'No repositories matched' if clear_url else 'No repositories yet' }}</h2>
     <p>Only this hat was left at the scene.{{ ' Change the search or the filters.' if clear_url }}</p>
     {% if clear_url %}<a href="{{ clear_url }}" class="btn btn-primary">Clear filters</a>{% endif %}
   </div>

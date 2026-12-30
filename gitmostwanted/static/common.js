@@ -234,21 +234,23 @@
     render();
   }
 
-  function rateCase(link) {
-    if (!link.classList.contains('secondary')) {
+  function rateCase(button) {
+    if (!button.classList.contains('secondary')) {
       return;
     }
     // looked up now, another case can be open when the rating is saved
     var icons = document.querySelectorAll('.case-photo [data-mask], .suspect.is-picked [data-mask]');
-    saveRating(link.getAttribute('href'), 'POST').then(function () {
-      link.parentElement.querySelectorAll('a.attitude').forEach(function (sib) {
+    saveRating(button.dataset.url, 'POST').then(function () {
+      button.parentElement.querySelectorAll('.attitude').forEach(function (sib) {
         sib.classList.remove('active-like', 'active-neutral', 'active-dislike');
         sib.classList.add('secondary');
+        sib.setAttribute('aria-pressed', 'false');
       });
-      link.classList.remove('secondary');
-      link.classList.add(link.dataset.activeClass);
+      button.classList.remove('secondary');
+      button.classList.add(button.dataset.activeClass);
+      button.setAttribute('aria-pressed', 'true');
       icons.forEach(function (icon) {
-        icon.dataset.mask = link.dataset.activeClass.replace('active-', '');
+        icon.dataset.mask = button.dataset.activeClass.replace('active-', '');
       });
     }, ratingFailed);
   }
@@ -309,6 +311,7 @@
     modal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     opener = document.activeElement;
+    document.querySelector('.app-shell').inert = true;
     (modal.querySelector('input.form-input') || modal.querySelector('[data-modal-close]')).focus();
   }
 
@@ -320,9 +323,13 @@
     modal.setAttribute('aria-hidden', 'true');
     if (!document.querySelector('.modal-backdrop.open')) {
       document.body.style.overflow = '';
+      document.querySelector('.app-shell').inert = false;
     }
-    if (opener) {
-      opener.focus();
+    // the menu the dialog was opened from is closed by now, its own button gets the focus then
+    var target = [opener, document.querySelector('.user-menu-trigger'), document.querySelector('.nav-account')]
+      .find(function (el) { return el && el.offsetParent; });
+    if (target) {
+      target.focus();
     }
   }
 
@@ -387,9 +394,8 @@
     });
 
     document.addEventListener('click', function (e) {
-      var rating = e.target.closest('a.attitude');
+      var rating = e.target.closest('.attitude');
       if (rating) {
-        e.preventDefault();
         rateCase(rating);
         return;
       }

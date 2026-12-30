@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Caveat+Brush&family=Courier+Prime:wght@400;700&family=Permanent+Marker&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}?v=8">
-    <link rel="stylesheet" href="{{ url_for('static', filename='case.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}?v=9">
+    <link rel="stylesheet" href="{{ url_for('static', filename='case.css') }}?v=9">
     <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}?v=7" sizes="32x32">
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}?v=7" type="image/svg+xml">
     <script>
@@ -113,7 +113,7 @@
     </div>
 
     {% if g.user %}
-      <div id="repoSubmitModal" class="modal-backdrop" aria-labelledby="repoSubmitModalTitle" aria-hidden="true" role="dialog">
+      <div id="repoSubmitModal" class="modal-backdrop" aria-labelledby="repoSubmitModalTitle" aria-hidden="true" role="dialog" aria-modal="true">
         <div class="modal-dialog">
           <div class="modal-header">
             <h3 id="repoSubmitModalTitle" class="modal-title">Add Repository</h3>
@@ -141,7 +141,7 @@
       </div>
     {% endif %}
 
-    <div id="whatIsGmwModal" class="modal-backdrop" aria-labelledby="whatIsGmwModalTitle" aria-hidden="true" role="dialog">
+    <div id="whatIsGmwModal" class="modal-backdrop" aria-labelledby="whatIsGmwModalTitle" aria-hidden="true" role="dialog" aria-modal="true">
       <div class="modal-dialog">
         <div class="modal-header">
           <h3 id="whatIsGmwModalTitle" class="modal-title">What's It All About?</h3>
@@ -175,7 +175,7 @@
       </div>
     </div>
 
-    <script type="text/javascript" src="{{ url_for('static', filename='common.js') }}?v=8"></script>
+    <script type="text/javascript" src="{{ url_for('static', filename='common.js') }}?v=9"></script>
     {% block js %}{% endblock %}
   </body>
 </html>

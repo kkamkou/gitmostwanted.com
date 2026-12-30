@@ -153,10 +153,18 @@ button {
   background: none;
 }
 
-.icon-btn:hover,
 .btn:hover {
   background: var(--fg);
   color: var(--bg);
+}
+
+/* touch screens keep the hover after a tap, these buttons stay under the finger */
+@media (hover: hover) {
+  .icon-btn:hover,
+  .rate-btn:hover {
+    background: var(--fg);
+    color: var(--bg);
+  }
 }
 
 :root[data-theme="dark"] .icon-moon,
@@ -337,6 +345,7 @@ kbd {
   background: none;
   color: inherit;
   font: 400 18px/1.35 Archivo, sans-serif;
+  text-overflow: ellipsis;
 }
 
 .search-input {
@@ -705,6 +714,7 @@ kbd {
 }
 
 .modal-body code {
+  overflow-wrap: anywhere;
   font-family: "Courier Prime", monospace;
   font-weight: 700;
 }
@@ -1044,11 +1054,6 @@ progress::-moz-progress-bar {
   font-weight: 800;
 }
 
-.rate-btn:hover {
-  background: var(--fg);
-  color: var(--bg);
-}
-
 .rate-like {
   border-color: var(--orange);
   background: var(--orange);
@@ -1135,7 +1140,11 @@ progress::-moz-progress-bar {
 }
 
 .profile-repos p {
+  display: -webkit-box;
   margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--muted);
   font-size: 17px;
 }
