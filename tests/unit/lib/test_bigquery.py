@@ -94,6 +94,13 @@ class LibBigQueryQueriesTestCase(TestCase):
         self.assertIn('LIMIT 50', query)
         self.assertNotIn('repo.name', query)  # a rename must not split the score
 
+    def test_most_starred_monthly(self):
+        query = queries.most_starred_monthly(datetime(2026, 1, 1), datetime(2026, 12, 31))
+        self.assertIn("_TABLE_SUFFIX BETWEEN '0260101' AND '0261231'", query)
+        self.assertIn(queries.SCORE, query)
+        self.assertIn('GROUP BY repo_id, month', query)
+        self.assertEqual(query.count('githubarchive'), 1)  # a second scan would be billed too
+
 
 class LibBigQueryJobTestCase(TestCase):
     def test_results_of_waits_for_completion(self):

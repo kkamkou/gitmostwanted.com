@@ -15,7 +15,7 @@
 
   <div class="container">
     {% call filter_bar(
-      'Most active this ' ~ rng, clean_url, found, total, languages,
+      'Most active in the past ' ~ rng, clean_url, found, total, languages,
       [('mature', 'Age', '1' if request.args.get('mature') else '', [('', 'Any', ''), ('1', '3+ months', '')])]
     ) %}
       <div class="segmented-control" role="group" aria-label="Trending time range">

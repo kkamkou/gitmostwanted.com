@@ -33,14 +33,15 @@ beat_schedule = {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_month',
         'schedule': crontab(minute=0, hour=10, day_of_month=1)
     },
-    # the long spans run on different days, so their scans don't add up on the 1st of January
+    # BigQuery bills the scanned days: the long spans are rolling, so all months cost about the
+    # same, and none of them runs together with another report
     'most-starred-quarter': {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_quarter',
-        'schedule': crontab(minute=0, hour=10, day_of_month=2, month_of_year='1,4,7,10')
+        'schedule': crontab(minute=0, hour=11, day_of_week=1)
     },
     'most-starred-year': {
         'task': 'gitmostwanted.tasks.repo_most_starred.most_starred_year',
-        'schedule': crontab(minute=0, hour=10, day_of_month=3, month_of_year=1)
+        'schedule': crontab(minute=0, hour=10, day_of_month=2)
     },
     'status-refresh': {
         'task': 'gitmostwanted.tasks.repo_status.status_refresh',

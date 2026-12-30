@@ -34,12 +34,21 @@ def most_starred_month():
 
 @celery.task()
 def most_starred_quarter():
-    most_starred_by_span('ReportAllQuarterly', 'quarter', previous_span('quarter'))
+    today = arrow.utcnow().floor('day')
+    most_starred_sync(
+        'ReportAllQuarterly',
+        queries.most_starred_range(today.shift(days=-90), today.shift(days=-1))
+    )
 
 
 @celery.task()
 def most_starred_year():
-    most_starred_by_span('ReportAllYearly', 'year', previous_span('year'))
+    # complete months only: a month of one day would weigh as much as a whole one
+    month = arrow.utcnow().floor('month')
+    most_starred_sync(
+        'ReportAllYearly',
+        queries.most_starred_monthly(month.shift(months=-12), month.shift(days=-1))
+    )
 
 
 def most_starred_sync(model_name: str, query: str):

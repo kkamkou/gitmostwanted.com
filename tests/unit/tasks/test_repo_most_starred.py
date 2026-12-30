@@ -42,20 +42,27 @@ class TasksRepoMostStarredTestCase(TestCase):
         most_starred_month()
         mock_by_span.assert_called_with('ReportAllMonthly', 'month', previous_span('month'))
 
-        most_starred_quarter()
-        mock_by_span.assert_called_with('ReportAllQuarterly', 'quarter', previous_span('quarter'))
-
-        most_starred_year()
-        mock_by_span.assert_called_with('ReportAllYearly', 'year', previous_span('year'))
+    @patch('gitmostwanted.tasks.repo_most_starred.most_starred_sync')
+    def test_long_spans_are_rolling(self, mock_sync):
+        for now, task, model, expected in (
+            ('2027-01-04T10:00:00', most_starred_quarter, 'ReportAllQuarterly',
+             "BETWEEN '0261006' AND '0270103'"),
+            ('2027-01-02T09:00:00', most_starred_year, 'ReportAllYearly',
+             "BETWEEN '0260101' AND '0261231'"),
+            ('2028-03-31T09:00:00', most_starred_year, 'ReportAllYearly',  # any day, a leap year
+             "BETWEEN '0270301' AND '0280229'"),
+        ):
+            with patch('gitmostwanted.tasks.repo_most_starred.arrow.utcnow',
+                       return_value=arrow.get(now)):
+                task()
+            self.assertEqual(mock_sync.call_args[0][0], model)
+            self.assertIn(expected, mock_sync.call_args[0][1])
 
     def test_previous_span(self):
-        # the long spans run a few days into the next period, they must still cover the previous one
         for now, span, expected in (
             ('2026-12-21T08:00:00', 'week', '2026-12-20'),  # Monday: the whole last week
             ('2026-01-01T09:00:00', 'month', '2025-12-31'),
-            ('2026-01-02T09:00:00', 'quarter', '2025-12-31'),
-            ('2026-01-03T09:00:00', 'year', '2025-12-31'),
-            ('2026-04-02T09:00:00', 'quarter', '2026-03-31'),
+            ('2026-04-02T09:00:00', 'month', '2026-03-31'),
         ):
             with patch('gitmostwanted.tasks.repo_most_starred.arrow.utcnow',
                        return_value=arrow.get(now)):

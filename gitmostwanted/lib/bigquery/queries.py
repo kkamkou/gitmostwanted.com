@@ -34,6 +34,30 @@ _MOST_STARRED = """
     LIMIT 50
 """
 
+# GH Archive misses a different share of events every month, a raw sum ranks the intact months only.
+# So a month brings up to 100 points: the 10th best score, as the best one can be a runaway bot.
+# Repositories out of the best 1000 of a month get nothing for it
+_MOST_STARRED_MONTHLY = """
+    SELECT
+        top.repo_id,
+        CAST(ROUND(SUM(
+            100 * LEAST(SAFE_DIVIDE(top.score, ranking[SAFE_ORDINAL(10)].score), 1)
+        )) AS INT64) AS cnt
+    FROM (
+        SELECT ARRAY_AGG(STRUCT(repo_id, score) ORDER BY score DESC LIMIT 1000) AS ranking
+        FROM (
+            SELECT repo.id AS repo_id, SUBSTR(_TABLE_SUFFIX, 1, 5) AS month, {score} AS score
+            FROM `githubarchive.day.2*`
+            WHERE _TABLE_SUFFIX BETWEEN '{date_from}' AND '{date_to}'
+            GROUP BY repo_id, month
+        )
+        GROUP BY month
+    ), UNNEST(ranking) AS top
+    GROUP BY top.repo_id
+    ORDER BY cnt DESC
+    LIMIT 50
+"""
+
 # BigQuery bills the scanned days, not the matched rows: one query for all repositories costs as
 # much as a query for a single one
 _STARS_BY_REPO = """
@@ -57,6 +81,12 @@ def _day_suffix(d: date) -> str:
 
 def most_starred_range(date_from: date, date_to: date) -> str:
     return _MOST_STARRED.format(
+        score=SCORE, date_from=_day_suffix(date_from), date_to=_day_suffix(date_to)
+    )
+
+
+def most_starred_monthly(date_from: date, date_to: date) -> str:
+    return _MOST_STARRED_MONTHLY.format(
         score=SCORE, date_from=_day_suffix(date_from), date_to=_day_suffix(date_to)
     )
 
