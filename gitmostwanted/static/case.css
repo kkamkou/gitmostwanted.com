@@ -9,7 +9,7 @@
   --wall: #D9DFDA; --dado: #7FA294; --skirt: #48685C; --floor-color: #3A3F3B; --rule: #141816; --wall-text: #141816; --floor-text: #fff;
   --leg: #141816; --shoe: #F4F1EA; --board: #141816; --board-edge: #F4F1EA; --board-text: #C8CFCA; --lamp: transparent;
   --coat-1: #23405F; --coat-2: #6B2737; --coat-3: #2F3431; --coat-4: #8A6A1F; --coat-5: #32503F;
-  --coat-6: #4A3A63; --coat-7: #5A5F5C; --coat-8: #23405F; --coat-9: #141816; --seam-9: rgba(255, 255, 255, .34); --coat-10: #7A3B1E;
+  --coat-6: #4A3A63; --coat-7: #5A5F5C; --coat-8: #23405F; --coat-9: #141816; --seam-9: #5F6361; --coat-10: #7A3B1E;
   --img-desk: url("images/case/desk-light.webp"); --img-stacks: url("images/case/stacks-light.webp"); --img-notes: url("images/case/notes-light.webp");
   --desk-color: #84958F; --lit: 1; --history-paper: #FBF8EC;
 }
@@ -18,7 +18,7 @@
   --wall: #2E4B41; --dado: #223A32; --skirt: #182A24; --floor-color: #0E1412; --rule: #0E1613; --wall-text: #A9C2B4; --floor-text: #C9D3CB;
   --leg: #0B0F0D; --shoe: #D9DCCF; --board: #0E1412; --board-edge: #EDEFE6; --board-text: #B9C5BD; --lamp: #FFE08A;
   --coat-1: #4F7396; --coat-2: #94485A; --coat-3: #7B857F; --coat-4: #B08A33; --coat-5: #5C8468;
-  --coat-6: #79649B; --coat-7: #8D928F; --coat-8: #4F7396; --coat-9: #5E6B65; --seam-9: rgba(0, 0, 0, .42); --coat-10: #A55C36;
+  --coat-6: #79649B; --coat-7: #8D928F; --coat-8: #4F7396; --coat-9: #5E6B65; --seam-9: #363E3B; --coat-10: #A55C36;
   --img-desk: url("images/case/desk-dark.webp"); --img-stacks: url("images/case/stacks-dark.webp"); --img-notes: url("images/case/notes-dark.webp");
   --desk-color: #26302C; --lit: .9; --history-paper: #D3CDB6;
 }
@@ -50,7 +50,7 @@
 /* --board-end is from the hat to the lower edge of the board, --room from there to the floor.
    --tall is positive when both arms fit under the board: it hangs on a cord then, otherwise the hands hold it */
 .suspect {
-  --w: calc(var(--slot) * (.68 + .28 * var(--bulk))); --b: calc(var(--slot) / 130.8 * .84); --seam: rgba(0, 0, 0, .42);
+  --w: calc(var(--slot) * (.68 + .28 * var(--bulk))); --b: calc(var(--slot) / 130.8 * .84); --seam: color-mix(in srgb, var(--coat) 58%, #000);
   --board-end: calc((120 - var(--y)) * var(--s) + 112 * var(--b)); --room: calc(var(--rank) * var(--k) + 18 * var(--u) - var(--board-end));
   --tall: calc((var(--room) - 1.6 * var(--w)) * 99);
   position: relative; flex: none; width: var(--slot);
