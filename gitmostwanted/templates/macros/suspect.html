@@ -3,7 +3,7 @@
   a sheriff is liked, a prisoner is not for me, all others (g1-g4) are the cooler the more stars they have.
   All drawing is CSS (case.css) and the symbols in images/suspects.svg; nothing here needs JavaScript.
 #}
-{% set sprite = url_for('static', filename='images/suspects.svg') ~ '?v=10' %}
+{% set sprite = url_for('static', filename='images/suspects.svg') ~ '?v=12' %}
 
 {% macro grade(stars) -%}
   g{{ 4 if stars >= 200000 else 3 if stars >= 100000 else 2 if stars >= 50000 else 1 }}
@@ -63,7 +63,7 @@
           <a {% if case_url %}href="{{ case_url(p.name) }}" title="{{ p.name }}{{ ': ' ~ p.hint if p.hint }}"{% endif %}>
             {% if p.rank is not none %}
               <span class="suspect-body" aria-hidden="true">
-                {% for part in ('lining', 'torso', 'legs', 'coat', 'arms', 'shoulders') %}
+                {% for part in ('lining', 'torso', 'legs', 'coat', 'shoulders', 'sleeves', 'arms') %}
                   <svg class="suspect-{{ part }}"><use href="{{ sprite }}#{{ part }}-{{ outfit }}"></use></svg>
                 {% endfor %}
                 <svg class="suspect-cord"><use href="{{ sprite }}#cord"></use></svg>

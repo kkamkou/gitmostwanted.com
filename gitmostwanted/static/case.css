@@ -64,6 +64,7 @@
 .suspect a { z-index: 1; position: absolute; inset: 0; color: inherit; text-decoration: none; }
 .suspect-body {
   /* the coat ends .8 of the width above the floor, a short one is cut by the floor */
+  --lift: clamp(0px, (2 * var(--w) - var(--room)) * .45, .54 * var(--w));
   --neck: calc((130 - var(--y)) * var(--s)); --coat-height: max(60 * var(--s), 100% - var(--neck) - .8 * var(--w));
   position: absolute; left: 50%; width: var(--w); transform: translateX(-50%); clip-path: inset(-80px -60px 0);
   bottom: calc(var(--floor) - 18 * var(--u)); height: calc(var(--rank) * var(--k) + 18 * var(--u));
@@ -73,11 +74,14 @@
 .suspect-shoulders, .suspect-cord { top: calc((66 - var(--y)) * var(--s)); height: calc(64 * var(--s)); }
 .suspect-lining, .suspect-coat { top: calc(var(--neck) - 1px); height: var(--coat-height); }
 /* the belt moves up behind the board when there is little room */
-.suspect-torso, .suspect-arms { top: calc(var(--board-end) - clamp(0px, (2 * var(--w) - var(--room)) * .45, .54 * var(--w))); height: var(--w); }
+.suspect-torso, .suspect-arms { top: calc(var(--board-end) - var(--lift)); height: var(--w); }
 .is-low .suspect-torso { top: var(--neck); }
 .suspect-legs { top: calc(var(--neck) + var(--coat-height) - .13 * var(--w)); height: calc(.93 * var(--w)); }
+.suspect-sleeves { top: calc((96 - var(--y)) * var(--s)); height: clamp(0px, var(--tall), var(--board-end) - var(--lift) + .6 * var(--w) - (96 - var(--y)) * var(--s)); }
 .suspect-arms { height: clamp(0px, var(--tall), var(--w)); } .suspect-cord { height: clamp(0px, var(--tall), 64 * var(--s)); }
 .suspect[data-look="g4"]:not(.is-low) .suspect-arms { left: calc(50% - 55 * var(--s)); top: calc(var(--y) * -1 * var(--s)); width: calc(110 * var(--s)); height: calc(100 * var(--s)); }
+/* raised arms are behind the shoulders */
+.suspect-body .suspect-cord, .suspect-body .suspect-head, .suspect[data-look="g4"] .suspect-shoulders { z-index: 1; }
 .suspect:not(.is-absent)::after { content: ""; position: absolute; left: 21%; right: 21%; bottom: calc(var(--floor) - 24 * var(--u)); height: calc(16 * var(--u)); border-radius: 50%; background: rgba(0, 0, 0, .4); }
 .suspect::before { content: ""; position: absolute; left: -12%; right: -12%; top: 34px; bottom: calc(var(--floor) - 32 * var(--u)); background: var(--lamp); opacity: .11; clip-path: polygon(38% 0, 62% 0, 100% calc(100% - 13px), 90% calc(100% - 4px), 50% 100%, 10% calc(100% - 4px), 0 calc(100% - 13px)); }
 .suspect.is-picked::before { opacity: .42; }
