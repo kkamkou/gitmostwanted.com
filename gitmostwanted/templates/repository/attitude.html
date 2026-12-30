@@ -41,7 +41,7 @@
   {% if rows and not attitude %}
     {% include 'repository/rate.html' %}
   {% elif rows %}
-    {% call walls(rows, case_url, rule, picked=case.name, caption='Height: activity rank. Width: stars. Hat: language. Mask: your rating.') %}
+    {% call walls(rows, case_url, rule, picked=case.name, caption='Height: activity rank. Width, coat and moustache: stars. Hat: language. Outfit: your rating.') %}
       {{ desk(case.repo, checks, rule, config.REPOSITORY_WORTH_MAX, case.number, case.attitude, on_list=True) if case }}
     {% endcall %}
   {% else %}

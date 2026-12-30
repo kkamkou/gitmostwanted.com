@@ -239,7 +239,7 @@
       return;
     }
     // looked up now, another case can be open when the rating is saved
-    var icons = document.querySelectorAll('.case-photo [data-mask], .suspect.is-picked [data-mask]');
+    var figures = document.querySelectorAll('.case-photo [data-look], .suspect.is-picked');
     saveRating(button.dataset.url, 'POST').then(function () {
       button.parentElement.querySelectorAll('.attitude').forEach(function (sib) {
         sib.classList.remove('active-like', 'active-neutral', 'active-dislike');
@@ -249,8 +249,13 @@
       button.classList.remove('secondary');
       button.classList.add(button.dataset.activeClass);
       button.setAttribute('aria-pressed', 'true');
-      icons.forEach(function (icon) {
-        icon.dataset.mask = button.dataset.activeClass.replace('active-', '');
+      var attitude = button.dataset.activeClass.replace('active-', '');
+      figures.forEach(function (figure) {
+        var old = figure.dataset.look;
+        figure.dataset.look = attitude === 'neutral' ? figure.dataset.grade : attitude;
+        figure.querySelectorAll('use[href$="-' + old + '"]').forEach(function (use) {
+          use.setAttribute('href', use.getAttribute('href').slice(0, -old.length) + figure.dataset.look);
+        });
       });
     }, ratingFailed);
   }

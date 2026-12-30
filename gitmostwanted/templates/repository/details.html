@@ -5,7 +5,7 @@
 
 {% from "macros/desk.html" import desk %}
 {% from "macros/repository.html" import full_name, topic_links %}
-{% from "macros/suspect.html" import suspect_icon %}
+{% from "macros/suspect.html" import hat_icon %}
 
 {% block body %}
   {% if back or entry.homepage %}
@@ -94,7 +94,7 @@
           <ul class="similar-list">
             {% for repo in similar %}
               <li>
-                {{ suspect_icon('hat', repo.language, repo.id) }}
+                {{ hat_icon(repo.language, repo.id) }}
                 <a href="{{ url_for('repo_information.details', full_name=repo.full_name) }}">{{ full_name(repo.full_name) }}</a>
                 <span class="text-muted">{{ repo.language or 'Polyglot' }}</span>
               </li>

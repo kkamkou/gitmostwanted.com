@@ -1,4 +1,4 @@
-{% from "macros/suspect.html" import suspect_icon %}
+{% from "macros/suspect.html" import head_icon %}
 
 {% set stamps = {'promising': 'Wanted', 'new': 'New case', 'hopeless': 'Cold case', 'deleted': 'Case closed'} %}
 
@@ -17,7 +17,7 @@
     <div class="desk-scene">
       <article class="case {{ 'case-long' if name|length > 22 }}">
         <span class="case-tab">{{ name }}</span>
-        <div class="case-photo" aria-hidden="true">{{ suspect_icon('head', repo.language, repo.id, attitude) }}</div>
+        <div class="case-photo" aria-hidden="true">{{ head_icon(repo, attitude) }}</div>
         <i class="case-clip" aria-hidden="true"></i>
         <div class="case-sheet">
           <p class="case-number">{% if number %}CASE No. {{ number }}{% else %}CASE FILE{% endif %}<br>{% if repo.checked_at %}Checked {{ repo.checked_at.strftime('%-d %b %Y') }}{% endif %}</p>

@@ -4,7 +4,7 @@
 {% set liked_repos = repos.all() %}
 
 {% from "macros/repository.html" import full_name %}
-{% from "macros/suspect.html" import suspect_icon %}
+{% from "macros/suspect.html" import head_icon %}
 
 {% block body %}
   <div class="container profile">
@@ -25,7 +25,7 @@
       <ul class="profile-repos">
         {% for repo in liked_repos %}
           <li>
-            {{ suspect_icon('head', repo.language, repo.id, 'like') }}
+            {{ head_icon(repo, 'like') }}
             <div>
               <a href="{{ repo.html_url }}" target="_blank" rel="noopener" title="Open on GitHub">{{ full_name(repo.full_name) }}</a>
               {% if repo.description %}<p>{{ repo.description }}</p>{% endif %}

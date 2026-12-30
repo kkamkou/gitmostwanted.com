@@ -137,6 +137,23 @@ class WebListsTestCase(TestCase):
         self.app.post('/attitude/1/neutral')
         self.assertIn('attitude active-neutral', self._get('/repository/org/one'))
 
+    def test_outfit_shows_the_rating_or_the_stars(self):
+        self._login()
+        symbols = set(re.findall('id="(.+?)"', self._get('/static/images/suspects.svg')))
+        for attitude, stars, look in (
+            (None, 49999, 'g1'), (None, 50000, 'g2'), (None, 100000, 'g3'), (None, 200000, 'g4'),
+            ('neutral', 200000, 'g4'), ('like', 200000, 'like'), ('dislike', 200000, 'dislike')
+        ):
+            db.session.get(Repo, 1).stargazers_count = stars
+            db.session.commit()
+            if attitude:
+                self.app.post('/attitude/1/' + attitude)
+            body = self._get('/repository/org/one') + self._get('/?case=org/one&term=org/one')
+            self.assertEqual(set(re.findall('data-look="(.+?)"', body)), {look})
+            used = set(re.findall(r'suspects\.svg\?v=\d+#(.+?)"', body))
+            self.assertIn('coat-' + look, used)
+            self.assertLessEqual(used, symbols)
+
     def test_details_page_prefers_the_live_repository(self):
         db.session.add_all([
             repo(5, 'org/twice', status='deleted', description='old'),

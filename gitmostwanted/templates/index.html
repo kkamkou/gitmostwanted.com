@@ -30,7 +30,7 @@
   </div>
 
   {% if rows %}
-    {% call walls(rows, case_url, units=units, picked=case.name, caption='Height: stars, forks, issues, commits and releases in the past %s. Width: stars. Hat: language. Mask: your rating.'|format(rng)) %}
+    {% call walls(rows, case_url, units=units, picked=case.name, caption='Height: stars, forks, issues, commits and releases in the past %s. Width, coat and moustache: stars. Hat: language. Outfit: your rating.'|format(rng)) %}
       {{ desk(case.repo, checks, rule, config.REPOSITORY_WORTH_MAX, case.number, case.attitude, on_list=True, logged_in=g.user) if case }}
     {% endcall %}
   {% else %}

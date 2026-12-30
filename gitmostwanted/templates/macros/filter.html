@@ -1,4 +1,4 @@
-{% from "macros/suspect.html" import suspect_icon %}
+{% from "macros/suspect.html" import hat_icon %}
 
 {#
   `title` is the heading of the page, the caller adds the switch next to it.
@@ -67,7 +67,7 @@
         {% for name, cnt in shown %}
           {% do rest.update({'lang': name}) %}
           <a class="{{ 'active' if name == lang }}" href="{{ path.url }}?{{ rest|urlencode }}">
-            {{ suspect_icon('hat', name, hats[loop.index0 % hats|length]) }}
+            {{ hat_icon(name, hats[loop.index0 % hats|length]) }}
             <b>{{ name }}</b> <small>{{ cnt }}</small>
           </a>
         {% endfor %}
@@ -93,7 +93,7 @@
             {% for value, text, hint in options %}
               <label class="filter-option">
                 <input type="radio" name="{{ name }}" value="{{ value }}" {{ 'checked' if value == current }}>
-                {% if name == 'lang' and value %}{{ suspect_icon('hat', value, hats[(loop.index0 - 1) % hats|length]) }}{% endif %}
+                {% if name == 'lang' and value %}{{ hat_icon(value, hats[(loop.index0 - 1) % hats|length]) }}{% endif %}
                 <span>{{ text }}</span>
                 {% if hint != '' %}<span class="filter-hint">{{ hint }}</span>{% endif %}
               </label>
