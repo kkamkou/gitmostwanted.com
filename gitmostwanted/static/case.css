@@ -5,6 +5,7 @@
   --mask-like: #F26B21; --mask-neutral: #F2C230;
 }
 :root, :root[data-theme="light"] {
+  color-scheme: light;
   --bg: #D9DFDA; --fg: #141816; --muted: #46534C; --line: #A3AFA8; --link: #8F3A08; --good: #48685C;
   --wall: #D9DFDA; --dado: #7FA294; --skirt: #48685C; --floor-color: #3A3F3B; --rule: #141816; --wall-text: #141816; --floor-text: #fff;
   --leg: #141816; --shoe: #F4F1EA; --board: #141816; --board-edge: #F4F1EA; --board-text: #C8CFCA; --lamp: transparent;
@@ -14,6 +15,7 @@
   --desk-color: #84958F; --lit: 1; --history-paper: #FBF8EC;
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #151C19; --fg: #EDEFE6; --muted: #A3AFA7; --line: #3C4A43; --link: #F2A35E; --good: #6E9C87;
   --wall: #2E4B41; --dado: #223A32; --skirt: #182A24; --floor-color: #0E1412; --rule: #0E1613; --wall-text: #A9C2B4; --floor-text: #C9D3CB;
   --leg: #0B0F0D; --shoe: #D9DCCF; --board: #0E1412; --board-edge: #EDEFE6; --board-text: #B9C5BD; --lamp: #FFE08A;
@@ -111,6 +113,7 @@
 .is-absent .suspect-tag { bottom: calc(var(--floor) + 100 * var(--u)); }
 .suspect.is-picked a::after { content: "Case file below"; position: absolute; left: 50%; bottom: calc(var(--floor) - 58px * .95); transform: translateX(-50%); padding: 4px 10px 12px; white-space: nowrap; background: var(--orange); color: #141816; font: 700 15px/1.2 Archivo; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(50% + 10px) calc(100% - 9px), 50% 100%, calc(50% - 10px) calc(100% - 9px), 0 calc(100% - 9px)); }
 .suspect a[href]:hover .suspect-body, .suspect a:focus-visible .suspect-body { translate: 0 calc(-6 * var(--u)); }
+@media (prefers-reduced-motion: no-preference) { .suspect-body { transition: translate .15s ease-out; } }
 .suspect a:focus-visible { outline: 3px solid var(--fg); outline-offset: -3px; }
 .wall-foot { position: absolute; left: 24px; right: 24px; bottom: 9px; color: var(--floor-text); font: 500 15px/1.3 Archivo; }
 .suspect-icon { width: var(--size, 46px); overflow: visible; } .suspect-icon-head { aspect-ratio: 110 / 118; } .suspect-icon-hat, .profile-repos .suspect-icon { --band: var(--fg); }
@@ -120,14 +123,16 @@
 .wall-first .wall-marks, .wall-first .line-up { --height: calc(861 * var(--u)); --floor: max(calc(98 * var(--u)), 92px); }
 .lost-hat { position: absolute; left: 50%; bottom: calc(var(--floor) - 26 * var(--u)); width: 120px; height: 62px; margin-left: -60px; --hat: var(--orange); }
 .wall-empty { --wall-height: 520; --wall-low: 390; } .wall-empty .wall-line b { font-size: 18px; }
+/* the lines are too close here, the ones between the tens would cross the numbers */
+.wall-empty .wall-line:not(.wall-line-ten, .wall-line-rule) { display: none; }
 .rate-wall .suspect::before, .wall-empty .suspect::before { opacity: .42; }
 @media (max-width: 1100px) {
   /* ten people no longer fit: a row to swipe, the wall stays where it is */
   .wall-first .wall-marks, .wall-first .line-up, .wall-marks, .line-up { --u: 1px; --slot: max(110px, calc(100cqw / 7.5)); --side: 34px; --height: calc(var(--wall-low, 470) * 1px); --floor: 60px; --pad: 60px; }
   .line-up { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 34px; scrollbar-width: none; }
   .suspect { scroll-snap-align: start; }
-  .wall-line b::after { display: none; }
-  .wall-scores .line-up { --side: 56px; } .wall-scores .wall-line b { font-size: 20px; }
+  /* small numbers fit between the edge and the first suspect */
+  .wall-line b { left: 6px; font-size: 13px; } .wall-line b::after { display: none; }
   .wall-empty .line-up { justify-content: center; }
   .wall-foot { position: static; padding: 10px 16px 14px; background: var(--floor-color); }
 }
@@ -136,7 +141,7 @@
 .rate-wall .wall-line b { font-size: 20px; }
 .rate-wall .wall-line b::after { display: none; }
 @media (max-width: 1100px) { .rate-wall .wall-marks, .rate-wall .line-up { --slot: 122px; --height: 400px; } }
-@media (max-width: 768px) { .rate-wall .wall-marks, .rate-wall .line-up { --slot: 104px; --height: 320px; --pad: 46px; } .rate-wall .wall-line b { font-size: 15px; } }
+@media (max-width: 768px) { .rate-wall .wall-marks, .rate-wall .line-up { --slot: 104px; --height: 250px; --floor: 30px; --pad: 46px; } .rate-wall .wall-line b { font-size: 12px; } .rate-wall .wall-line-ten b { bottom: 3px; } .rate-wall .wall-line:not(.wall-line-ten, .wall-line-rule) { display: none; } }
 
 /* ------------------------------------------------------------------ desk */
 .desk { container-type: inline-size; background: var(--desk-color); overflow: hidden; color: var(--ink); }
@@ -224,6 +229,8 @@
   .desk-scene { height: auto; background: none; }
   .case, .evidence { position: relative; left: 0; margin: 0 auto; background: var(--img-desk) no-repeat; background-size: calc(2560 * var(--u)) calc(800 * var(--u)); }
   .case { --u: min(1.15px, calc(100cqw / 438)); height: calc(756 * var(--u)); width: 100%; background-position: calc(50cqw - 779 * var(--u)) 0; }
+  /* the picture fades out around the file, the mug next to it is shown with the stacks */
+  .case { mask: linear-gradient(90deg, transparent calc(50% - 300px), #000 calc(50% - 255px) calc(50% + 255px), transparent calc(50% + 300px)); }
   .case > * { margin-left: calc(50cqw - 219 * var(--u)); }
   .evidence { --u: calc(100cqw / 1000); width: 100%; height: calc(800 * var(--u)); background-position: calc(-1000 * var(--u)) 0; }
 }

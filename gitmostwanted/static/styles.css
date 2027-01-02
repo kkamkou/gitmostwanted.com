@@ -669,6 +669,7 @@ kbd {
   --muted: #46534C;
   --link: #8F3A08;
   --bg: var(--paper);
+  color-scheme: light;
 }
 
 .modal-header {
@@ -1156,10 +1157,13 @@ progress::-moz-progress-bar {
 }
 
 .sponsorship {
-  max-width: 760px;
   padding-top: 26px;
   padding-bottom: 26px;
   font-size: 18px;
+}
+
+.sponsorship > * {
+  max-width: 680px;
 }
 
 .sponsorship table {
@@ -1323,6 +1327,14 @@ progress::-moz-progress-bar {
     padding-left: 10px;
   }
 
+  .btn {
+    font-size: 16px;
+  }
+
+  .page-btn {
+    height: 44px;
+  }
+
   .page-heading,
   .rate-title {
     font-size: 30px;
@@ -1352,6 +1364,7 @@ progress::-moz-progress-bar {
 
   .filter-open {
     display: inline-flex;
+    align-self: stretch;
     padding: 9px 14px;
   }
 
@@ -1368,6 +1381,11 @@ progress::-moz-progress-bar {
 
   .has-sheet {
     overflow: hidden;
+  }
+
+  /* an empty flex item still takes a gap */
+  .filter-panel:not(.open) {
+    display: none;
   }
 
   .filter-panel.open {
@@ -1450,6 +1468,7 @@ progress::-moz-progress-bar {
     display: flex;
     width: 100%;
     margin-top: 18px;
+    box-shadow: 0 30px 0 18px var(--bg); /* hides the options that scroll under the button */
   }
 
   .site-footer {
